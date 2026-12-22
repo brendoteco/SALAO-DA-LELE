@@ -43,7 +43,7 @@ body.tema-natal{--acc:#166534}body.tema-natal .hero{background:linear-gradient(1
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script>
-const VERSION='2026-12-22-salao-trocar-senha';
+const VERSION='2026-12-22-salao-whatsapp-profissional';
 const DEFAULT_SERVICES=[
 {id:'corte',cat:'Cabelo',name:'Corte feminino',desc:'Corte personalizado, lavagem e finalização.',price:70,dur:60,icon:'✂️',active:true},
 {id:'escova',cat:'Cabelo',name:'Escova modelada',desc:'Lavagem, escova e acabamento com brilho.',price:60,dur:50,icon:'💨',active:true},
@@ -121,6 +121,58 @@ function normTxt(t){return String(t||'').toLowerCase().normalize('NFD').replace(
 function matchServiceByVoice(text,services){let t=normTxt(text);return services.filter(x=>x.active).find(x=>t.includes(normTxt(x.name).split(' ')[0]))||null}
 function occupied(day,time,prof){let t=travas[chaveProf(prof)];return!!(t&&t[day]&&t[day][String(time).replace(':','')])}
 function total(){let s=state.services.filter(x=>chosen.has(x.id));return{price:s.reduce((a,x)=>a+Number(x.price),0),dur:s.reduce((a,x)=>a+Number(x.dur),0),items:s}}
+
+/* ===== Mensagens profissionais de WhatsApp ===== */
+function dataBR(day){let d=new Date(String(day)+'T12:00:00');if(isNaN(d))return{semana:'',data:String(day||'')};return{semana:dayName(d.getDay()),data:String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+'/'+d.getFullYear()}}
+function horaFim(time,dur){let[h,m]=String(time||'00:00').split(':').map(Number),t=h*60+m+Number(dur||0);return String(Math.floor(t/60)%24).padStart(2,'0')+':'+String(t%60).padStart(2,'0')}
+function linhasServicos(b,items){if(items&&items.length)return items.map(x=>(x.icon||'✨')+' '+x.name+' — '+money(x.price)+' ('+x.dur+' min)');return(b.services||[]).map(n=>'✨ '+n)}
+function linhasPagamento(b,cfg,items){let out=[],sub=items&&items.length?items.reduce((a,x)=>a+Number(x.price),0):Number(b.price||0)+Number(b.discount||0);
+ if(Number(b.discount)>0){out.push('🧾 Subtotal: '+money(sub));out.push('🎟️ Desconto do cupom: − '+money(b.discount))}
+ out.push('💵 *Total a pagar: '+money(b.price)+'*');
+ if(cfg&&cfg.pixKey&&Number(cfg.pixSinalPct)>0){let sinal=Number(b.price)*Number(cfg.pixSinalPct)/100;out.push('💠 Sinal no Pix ('+cfg.pixSinalPct+'%): '+money(sinal));out.push('🔑 Chave Pix: '+cfg.pixKey);out.push('💰 Restante no dia: '+money(Number(b.price)-sinal))}
+ return out}
+function mensagemWhatsSalao(b,cfg,items){cfg=cfg||{};let d=dataBR(b.day),l=[];
+ l.push('Olá, '+(cfg.name||'Salão da Lelé')+'! 💖');
+ l.push('✅ *Acabei de agendar pelo site*');
+ l.push('━━━━━━━━━━━━━━');
+ l.push('🔖 Código da reserva: *'+b.code+'*');
+ l.push('👤 Nome: '+b.name);
+ l.push('📱 Meu WhatsApp: '+b.phone);
+ l.push('');
+ l.push('💇‍♀️ *Serviço(s):*');
+ linhasServicos(b,items).forEach(x=>l.push('• '+x));
+ l.push('👩‍🎨 Profissional: '+b.professional);
+ l.push('');
+ l.push('📅 *Dia:* '+d.semana+', '+d.data);
+ l.push('🕐 *Horário:* '+b.time+' às '+horaFim(b.time,b.dur));
+ l.push('⏱️ Duração prevista: '+b.dur+' minutos');
+ l.push('');
+ linhasPagamento(b,cfg,items).forEach(x=>l.push(x));
+ if(b.notes)l.push('📝 Observações: '+b.notes);
+ if(cfg.address)l.push('📍 Endereço: '+cfg.address);
+ l.push('━━━━━━━━━━━━━━');
+ l.push('⏰ Chego 10 minutos antes. Se precisar remarcar, aviso por aqui.');
+ l.push('Pode confirmar meu horário, por favor? 🙏💖');
+ return l.join('\n')}
+function mensagemLembreteCliente(b,cfg){cfg=cfg||{};let d=dataBR(b.day),l=[];
+ l.push('Olá, '+b.name+'! 💖 Aqui é do '+(cfg.name||'Salão da Lelé')+'.');
+ l.push('✅ *Confirmando seu horário:*');
+ l.push('━━━━━━━━━━━━━━');
+ l.push('🔖 Código da reserva: *'+b.code+'*');
+ l.push('💇‍♀️ *Serviço(s):*');
+ linhasServicos(b,null).forEach(x=>l.push('• '+x));
+ l.push('👩‍🎨 Profissional: '+b.professional);
+ l.push('📅 *Dia:* '+d.semana+', '+d.data);
+ l.push('🕐 *Horário:* '+b.time+' às '+horaFim(b.time,b.dur));
+ l.push('⏱️ Duração prevista: '+b.dur+' minutos');
+ l.push('');
+ linhasPagamento(b,cfg,null).forEach(x=>l.push(x));
+ if(b.notes)l.push('📝 Observações: '+b.notes);
+ if(cfg.address)l.push('📍 Endereço: '+cfg.address);
+ l.push('━━━━━━━━━━━━━━');
+ l.push('⏰ Se puder, chegue 10 minutos antes.');
+ l.push('Se precisar remarcar, é só responder esta mensagem. Te esperamos! 💖');
+ return l.join('\n')}
 function render(){
  document.body.className=state.config.theme==='natal'?'tema-natal':state.config.theme==='anonovo'?'tema-anonovo':'';$('salonNameTop').textContent=state.config.name;$('salonNameHero').textContent=state.config.name;$('footerName').textContent=state.config.name;
  let yid=youtubeId(state.config.videoUrl);$('videoBox').classList.toggle('hidden',!yid);if(yid&&!$('videoFrame').innerHTML)$('videoFrame').innerHTML=`<iframe width="100%" height="315" style="border:0;border-radius:16px" loading="lazy" src="https://www.youtube.com/embed/${yid}?rel=0" allowfullscreen title="Vídeo do salão"></iframe>`;if(!yid)$('videoFrame').innerHTML='';
@@ -165,12 +217,12 @@ async function confirmBooking(){
   catch(e){for(let x of cobertos)await refLele('horarios/'+chaveTrava(prof,selDay,x)).remove().catch(()=>{});throw e}
  }catch(e){return toast('Não consegui reservar agora 😕 Nada foi confirmado — confira a internet e tente de novo')}
  state.bookings=[...state.bookings.filter(x=>x.id!==id),b];save();try{localStorage.setItem('leleCliente',JSON.stringify({name,phone}))}catch(e){}render();
- let msg=`Olá, ${state.config.name}! Agendei pelo site 💖\nCódigo: ${code}\nNome: ${name}\nServiço: ${b.services.join(', ')}\nProfissional: ${prof}\nDia: ${selDay} às ${selTime}\nTotal: ${money(b.price)}`;
+ let msg=mensagemWhatsSalao(b,state.config,t.items);
  let wa=state.config.whatsapp?`https://wa.me/${state.config.whatsapp.replace(/\D/g,'')}?text=${encodeURIComponent(msg)}`:`https://wa.me/?text=${encodeURIComponent(msg)}`;
- openModal(`<h2>✅ Horário reservado!</h2><p><b>${esc(code)}</b></p><p>${esc(b.services.join(', '))}<br>${esc(selDay)} às ${esc(selTime)} com ${esc(prof)}</p><p class="price">${money(b.price)}</p>${state.config.pixKey&&Number(state.config.pixSinalPct)>0?`<p>💠 Sinal no Pix (${state.config.pixSinalPct}%): <b>${money(b.price*Number(state.config.pixSinalPct)/100)}</b><br>Chave: ${esc(state.config.pixKey)}</p><button class="btn btn2" style="width:100%;margin-bottom:8px" onclick="copyPix()">📋 Copiar chave Pix</button>`:''}<a href="${wa}" target="_blank"><button class="btn" style="width:100%">💬 Enviar confirmação no WhatsApp</button></a><button class="btn btn2" style="width:100%;margin-top:8px" onclick="closeModal()">Fechar</button>`);
+ openModal(`<h2>✅ Horário reservado!</h2><p><b>${esc(code)}</b></p><p>${esc(b.services.join(', '))}<br>${esc(dataBR(selDay).semana)}, ${esc(dataBR(selDay).data)} às ${esc(selTime)} com ${esc(prof)}</p><p class="price">${money(b.price)}</p>${state.config.pixKey&&Number(state.config.pixSinalPct)>0?`<p>💠 Sinal no Pix (${state.config.pixSinalPct}%): <b>${money(b.price*Number(state.config.pixSinalPct)/100)}</b><br>Chave: ${esc(state.config.pixKey)}</p><button class="btn btn2" style="width:100%;margin-bottom:8px" onclick="copyPix()">📋 Copiar chave Pix</button>`:''}<a href="${wa}" target="_blank"><button class="btn" style="width:100%">💬 Enviar confirmação no WhatsApp</button></a><button class="btn btn2" style="width:100%;margin-top:8px" onclick="closeModal()">Fechar</button>`);
 }
 function copyPix(){navigator.clipboard&&navigator.clipboard.writeText(state.config.pixKey||'');toast('Chave Pix copiada 💠')}
-function openWhats(){let n=(state.config.whatsapp||'').replace(/\D/g,'');if(n)open('https://wa.me/'+n+'?text='+encodeURIComponent('Olá, '+state.config.name+'! Quero agendar um horário 💖'),'_blank')}
+function openWhats(){let n=(state.config.whatsapp||'').replace(/\D/g,'');if(n)open('https://wa.me/'+n+'?text='+encodeURIComponent('Olá, '+state.config.name+'! 💖 Quero agendar um horário. Pode me passar os dias e horários disponíveis, por favor? 💇‍♀️'),'_blank')}
 async function shareSalon(){let data={title:state.config.name,text:'Conheça o '+state.config.name+' 💖 Agende seu horário:',url:location.href};try{if(navigator.share)await navigator.share(data);else{await navigator.clipboard.writeText(data.text+' '+data.url);toast('Link copiado — manda pra sua amiga 📣')}}catch(e){}}
 function voiceService(){let SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return toast('Neste celular o microfone não abriu — toque no serviço, sem problema 💖');
  let r=new SR();r.lang='pt-BR';r.onresult=e=>{let txt=e.results[0][0].transcript,s=matchServiceByVoice(txt,state.services);
@@ -214,7 +266,7 @@ async function loginAdmin(){
 }
 
 function kpiHtml(active,rev){let hoje=iso(new Date()),dh=active.filter(b=>b.day===hoje),rec=state.bookings.filter(b=>b.status==='atendida').reduce((a,b)=>a+Number(b.price),0);return `<div>Agendamentos<br><b>${active.length}</b></div><div>Hoje<br><b>${dh.length}</b></div><div>Total agendado<br><b>${money(rev)}</b></div><div>Recebido (atendidas)<br><b>${money(rec)}</b></div><div>Clientes<br><b>${new Set(active.map(b=>b.phone)).size}</b></div><div>No site agora<br><b>${presencaN}</b></div>`}
-function agendaHtml(active){return active.slice().sort((a,b)=>(a.day+a.time).localeCompare(b.day+b.time)).map(b=>`<div class="card"><b>${esc(b.day)} ${esc(b.time)}</b> • ${esc(b.name)}<br>${esc((b.services||[]).join(', '))} com ${esc(b.professional)}<br>${money(b.price)} • ${esc(b.code)}<div class="row"><a target="_blank" href="https://wa.me/${String(b.phone||'').replace(/\D/g,'')}"><button class="btn btn2">💬 WhatsApp</button></a><button class="btn btn2" onclick="clientHistory('${esc(b.phone)}')">🧾 Histórico</button><button class="btn btn2" onclick="setStatus('${esc(b.id)}','atendida')">✅ Atendida</button><button class="btn btn2" onclick="setStatus('${esc(b.id)}','faltou')">Faltou</button><button class="btn btn2" onclick="cancelBooking('${esc(b.id)}')">Cancelar / liberar horário</button></div></div>`).join('')||'<p>Nenhum agendamento.</p>'}
+function agendaHtml(active){return active.slice().sort((a,b)=>(a.day+a.time).localeCompare(b.day+b.time)).map(b=>`<div class="card"><b>${esc(b.day)} ${esc(b.time)}</b> • ${esc(b.name)}<br>${esc((b.services||[]).join(', '))} com ${esc(b.professional)}<br>${money(b.price)} • ${esc(b.code)}<div class="row"><a target="_blank" href="https://wa.me/${String(b.phone||'').replace(/\D/g,'')}?text=${encodeURIComponent(mensagemLembreteCliente(b,state.config))}"><button class="btn btn2">💬 WhatsApp</button></a><button class="btn btn2" onclick="clientHistory('${esc(b.phone)}')">🧾 Histórico</button><button class="btn btn2" onclick="setStatus('${esc(b.id)}','atendida')">✅ Atendida</button><button class="btn btn2" onclick="setStatus('${esc(b.id)}','faltou')">Faltou</button><button class="btn btn2" onclick="cancelBooking('${esc(b.id)}')">Cancelar / liberar horário</button></div></div>`).join('')||'<p>Nenhum agendamento.</p>'}
 function travasOrfas(){let out=[];Object.keys(travas||{}).forEach(pk=>Object.keys(travas[pk]||{}).forEach(day=>Object.keys(travas[pk][day]||{}).forEach(hm=>{
  let time=hm.slice(0,2)+':'+hm.slice(2);
  if(!state.bookings.some(b=>b.status!=='cancelado'&&chaveProf(b.professional)===pk&&b.day===day&&b.time===time))out.push({pk,day,time,hm})})));
