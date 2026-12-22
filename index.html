@@ -32,14 +32,16 @@ footer{text-align:center;color:#856474;padding:28px}.toast{position:fixed;left:5
 <label>Cupom (se tiver)</label><input id="coupon" placeholder="Digite o cupom">
 <label>Observações</label><textarea id="notes" placeholder="Ex.: cabelo longo, alergia a algum produto..."></textarea>
 <button class="btn" style="width:100%" onclick="confirmBooking()">Confirmar agendamento</button>
-<p class="muted">Horário ocupado aparece 🔒 e não pode ser escolhido por outra pessoa.</p></section>
+<p class="muted">Horário ocupado aparece 🔒 e não pode ser escolhido por outra pessoa.</p><p class="muted" id="syncStatus">🟡 Conectando aos horários ao vivo…</p></section>
 <section class="card" style="margin-top:18px"><h2>⭐ Como funciona</h2><div class="grid"><div>1️⃣ Escolha o serviço</div><div>2️⃣ Escolha dia e hora livres</div><div>3️⃣ Confirme e receba seu código</div></div></section>
 </main>
 <div class="wrap"><div class="totalbar"><span id="totalText">Total: R$ 0,00 • 0 min</span><button class="btn btnGold" onclick="scrollToId('agendar')">Continuar agendamento</button></div></div>
 <footer>Salão da Lelé • Feito com carinho 💖<br><span id="footerHours"></span></footer>
 <div class="modal" id="modal"><div class="sheet" id="sheet"></div></div><div class="toast" id="toast"></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script>
-const VERSION='2026-12-22-salao-lele-v1';
+const VERSION='2026-12-22-salao-lele-v2-sync';
 const DEFAULT_SERVICES=[
 {id:'corte',cat:'Cabelo',name:'Corte feminino',desc:'Corte personalizado, lavagem e finalização.',price:70,dur:60,icon:'✂️',active:true},
 {id:'escova',cat:'Cabelo',name:'Escova modelada',desc:'Lavagem, escova e acabamento com brilho.',price:60,dur:50,icon:'💨',active:true},
@@ -51,10 +53,55 @@ const DEFAULT_SERVICES=[
 {id:'pedicure',cat:'Unhas',name:'Pedicure',desc:'Cuidado completo dos pés e esmaltação.',price:40,dur:50,icon:'🦶',active:true},
 {id:'sobrancelha',cat:'Estética',name:'Design de sobrancelha',desc:'Desenho conforme o formato do rosto.',price:40,dur:30,icon:'🌿',active:true},
 {id:'maquiagem',cat:'Estética',name:'Maquiagem social',desc:'Maquiagem para festa, foto e eventos.',price:120,dur:60,icon:'💄',active:true}];
-const DEFAULT_STATE={config:{name:'Salão da Lelé',whatsapp:'',days:[2,3,4,5,6],open:'09:00',close:'18:00',slot:30,coupon:'',couponPct:10,mode:'auto'},services:DEFAULT_SERVICES,professionals:['Lelé','Equipe'],bookings:[],adminHash:''};
+const DEFAULT_STATE={config:{name:'Salão da Lelé',whatsapp:'',days:[2,3,4,5,6],open:'09:00',close:'18:00',slot:30,couponHash:'',couponPct:10,mode:'auto'},services:DEFAULT_SERVICES,professionals:['Lelé','Equipe'],bookings:[],adminHash:''};
 let state=load(),cat='Todos',chosen=new Set(),selDay='',selTime='';
 function load(){try{let s=JSON.parse(localStorage.getItem('salaoLele')||'null');if(s&&s.services)return Object.assign(structuredClone(DEFAULT_STATE),s)}catch(e){}return structuredClone(DEFAULT_STATE)}
 function save(){localStorage.setItem('salaoLele',JSON.stringify(state))}
+
+/* ===== Sincronização (v2) — tudo SOMENTE no nó isolado salaoLele/ =====
+   Cliente escuta: config, serviços, profissionais e horários ocupados (🔒,
+   sem nome/telefone). Agenda com dados pessoais só é escutada depois que
+   o salão entra com a senha no painel. localStorage vira só cache p/ abrir
+   rápido/offline; agendamento só confirma depois de gravar na nuvem. */
+const FIREBASE_CONFIG={
+        "apiKey": "AIzaSyC_IGcU_KXXOQcLo4neNIiYB6BwkswbTy8",
+        "appId": "1:425185317336:web:824bfe590b73624b7022ad",
+        "authDomain": "pizza-perfect-de5ba.firebaseapp.com",
+        "databaseURL": "https://pizza-perfect-de5ba-default-rtdb.firebaseio.com",
+        "messagingSenderId": "425185317336",
+        "projectId": "pizza-perfect-de5ba",
+        "storageBucket": "pizza-perfect-de5ba.firebasestorage.app"
+};
+let db=null,online=false,adminOpen=false,travas={},hashNuvem=null,hashCarregado=false;
+function refLele(p){return db.ref('salaoLele/'+p)}
+function chaveProf(p){return String(p||'').replace(/[.#$\[\]\/]/g,'_')}
+function chaveTrava(prof,day,time){return chaveProf(prof)+'/'+day+'/'+String(time).replace(':','')}
+/* Regra da trava (função pura, testável): ocupada -> undefined (aborta a
+   transação); livre -> grava só {ocupado,em}, nenhum dado pessoal. */
+function tentarTrava(atual,agora){if(atual)return undefined;return{ocupado:true,em:agora}}
+function comoLista(v){if(!v)return[];return Array.isArray(v)?v.filter(Boolean):Object.values(v)}
+function setSyncStatus(){let el=$('syncStatus');if(el)el.textContent=online?'🟢 Horários ao vivo — o que você reservar aparece na hora no painel do salão.':'🟡 Sem conexão agora — dá pra olhar os serviços, mas o agendamento só confirma quando a internet voltar.'}
+function iniciarSync(){
+ try{if(!window.firebase)throw new Error('sem firebase');firebase.initializeApp(FIREBASE_CONFIG);db=firebase.database()}catch(e){db=null;online=false;setSyncStatus();return}
+ db.ref('.info/connected').on('value',s=>{online=!!s.val();setSyncStatus()});
+ /* Primeira vez: semeia config/serviços/profissionais só se ainda não existirem
+    (transação aborta se já houver — celular velho nunca sobrescreve). */
+ refLele('config').transaction(a=>a===null?state.config:undefined);
+ refLele('services').transaction(a=>a===null?state.services:undefined);
+ refLele('professionals').transaction(a=>a===null?state.professionals:undefined);
+ refLele('config').on('value',s=>{let v=s.val();if(v){state.config=Object.assign({},state.config,v);state.config.days=comoLista(v.days).map(Number);save();render()}});
+ refLele('services').on('value',s=>{let v=comoLista(s.val());if(v.length){state.services=v;chosen=new Set([...chosen].filter(id=>v.some(x=>x.id===id)));save();render()}});
+ refLele('professionals').on('value',s=>{let v=comoLista(s.val());if(v.length){state.professionals=v;save();render()}});
+ refLele('adminHash').on('value',s=>{hashNuvem=s.val()||'';hashCarregado=true;state.adminHash=hashNuvem;save()});
+ refLele('horarios').on('value',s=>{travas=s.val()||{};
+   if(selTime&&selDay&&occupied(selDay,selTime,$('professional').value||state.professionals[0])){selTime='';toast('Esse horário acabou de ficar ocupado 🔒 Escolha outro')}
+   render();if(adminOpen)atualizarPainelAgenda()});
+}
+function escutarAgenda(){ /* só depois do login do salão */
+ refLele('agenda').on('value',s=>{state.bookings=comoLista(s.val());save();render();if(adminOpen)atualizarPainelAgenda()});
+}
+async function gravarNuvem(p,valor){if(!db||!online)throw new Error('offline');await refLele(p).set(valor)}
+
 const $=id=>document.getElementById(id),money=v=>'R$ '+Number(v||0).toFixed(2).replace('.',',');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function toast(m){$('toast').textContent=m;$('toast').style.display='block';setTimeout(()=>$('toast').style.display='none',3200)}
@@ -64,7 +111,7 @@ function isOpenDay(date){return state.config.days.includes(date.getDay())}
 function nextDays(n=14){let out=[],d=new Date();d.setHours(0,0,0,0);while(out.length<n){if(isOpenDay(d))out.push(new Date(d));d.setDate(d.getDate()+1)}return out}
 function iso(d){return d.toISOString().slice(0,10)}
 function slotsFor(day){let[oH,oM]=state.config.open.split(':').map(Number),[cH,cM]=state.config.close.split(':').map(Number),out=[];for(let m=oH*60+oM;m<cH*60+cM;m+=Number(state.config.slot||30))out.push(String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'));return out}
-function occupied(day,time,prof){return state.bookings.some(b=>b.status!=='cancelado'&&b.day===day&&b.time===time&&b.professional===prof)}
+function occupied(day,time,prof){let t=travas[chaveProf(prof)];return!!(t&&t[day]&&t[day][String(time).replace(':','')])}
 function total(){let s=state.services.filter(x=>chosen.has(x.id));return{price:s.reduce((a,x)=>a+Number(x.price),0),dur:s.reduce((a,x)=>a+Number(x.dur),0),items:s}}
 function render(){
  $('salonNameTop').textContent=state.config.name;$('salonNameHero').textContent=state.config.name;
@@ -73,10 +120,10 @@ function render(){
  $('cats').innerHTML=cats.map(c=>`<button class="chip ${c===cat?'on':''}" onclick="cat='${esc(c)}';render()">${esc(c)}</button>`).join('');
  $('services').innerHTML=state.services.filter(s=>s.active&&(cat==='Todos'||s.cat===cat)).map(s=>`<article class="card"><div style="font-size:34px">${s.icon||'✨'}</div><h3>${esc(s.name)}</h3><p class="muted">${esc(s.desc)}</p><p class="price">${money(s.price)}</p><p class="muted">⏱️ ${s.dur} min</p><div class="row"><button class="btn ${chosen.has(s.id)?'btnGold':''}" onclick="toggleService('${s.id}')">${chosen.has(s.id)?'✓ Escolhido':'Adicionar'}</button><button class="btn btn2" onclick="details('${s.id}')">Ver detalhes</button></div></article>`).join('')||'<p>Nenhum serviço ativo.</p>';
  $('packages').innerHTML=[['Dia de Princesa',['corte','hidratacao','manicure']],['Cabelo Renovado',['corte','escova']],['Mãos & Pés',['manicure','pedicure']]].map(([n,ids])=>{let items=state.services.filter(s=>ids.includes(s.id)&&s.active),p=items.reduce((a,x)=>a+Number(x.price),0)*.9;return`<div class="card"><h3>🎁 ${n}</h3><p class="muted">${items.map(x=>esc(x.name)).join(' + ')}</p><p class="price">${money(p)}</p><button class="btn" onclick="choosePackage('${ids.join(',')}')">Quero esse pacote</button></div>`}).join('');
- $('professional').innerHTML=state.professionals.map(p=>`<option>${esc(p)}</option>`).join('');
+ let profAntes=$('professional').value;$('professional').innerHTML=state.professionals.map(p=>`<option>${esc(p)}</option>`).join('');if(state.professionals.includes(profAntes))$('professional').value=profAntes;
  let nd=nextDays();if(!selDay||!nd.some(d=>iso(d)===selDay))selDay=iso(nd[0]);
  $('days').innerHTML=nd.map(d=>`<button class="chip ${iso(d)===selDay?'on':''}" onclick="selDay='${iso(d)}';selTime='';render()">${dayName(d.getDay()).slice(0,3)} ${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}</button>`).join('');
- let prof=$('professional').value||state.professionals[0];
+ let prof=$('professional').value||state.professionals[0];if(selTime&&occupied(selDay,selTime,prof))selTime='';
  $('slots').innerHTML=slotsFor(selDay).map(t=>{let lock=occupied(selDay,t,prof);return`<button class="chip slot ${selTime===t?'on':''} ${lock?'lock':''}" ${lock?'disabled':''} onclick="selTime='${t}';render()">${lock?'🔒 ':''}${t}</button>`}).join('');
  let t=total();$('chosen').innerHTML=t.items.length?t.items.map(x=>'✓ '+esc(x.name)).join('<br>'):'Nenhum serviço escolhido ainda.';
  $('totalText').textContent='Total: '+money(t.price)+' • '+t.dur+' min';
@@ -86,48 +133,109 @@ function choosePackage(ids){chosen=new Set(ids.split(',').filter(id=>state.servi
 function quickBook(){let s=state.services.find(x=>x.id==='escova'&&x.active)||state.services.find(x=>x.active);if(s)chosen=new Set([s.id]);render();scrollToId('agendar')}
 function details(id){let s=state.services.find(x=>x.id===id);openModal(`<h2>${s.icon||'✨'} ${esc(s.name)}</h2><p>${esc(s.desc)}</p><p class="price">${money(s.price)}</p><p>⏱️ Duração aproximada: ${s.dur} minutos</p><button class="btn" style="width:100%" onclick="chosen.add('${s.id}');closeModal();render();scrollToId('agendar')">Adicionar e agendar</button><button class="btn btn2" style="width:100%;margin-top:8px" onclick="closeModal()">Voltar</button>`)}
 function openModal(h){$('sheet').innerHTML=h;$('modal').classList.add('open');history.pushState({m:1},'')}
-function closeModal(){$('modal').classList.remove('open')}
+function closeModal(){$('modal').classList.remove('open');adminOpen=false}
 $('modal').onclick=e=>{if(e.target.id==='modal')closeModal()};addEventListener('popstate',closeModal);
-function confirmBooking(){
+async function confirmBooking(){
  let t=total(),name=$('clientName').value.trim(),phone=$('clientPhone').value.trim(),prof=$('professional').value;
  if(!t.items.length)return toast('Escolha um serviço primeiro 💇‍♀️');if(!selDay||!selTime)return toast('Escolha dia e horário livre 📅');if(!name||phone.replace(/\D/g,'').length<10)return toast('Preencha nome e WhatsApp');
  if(occupied(selDay,selTime,prof)){selTime='';render();return toast('Esse horário acabou de ficar ocupado 🔒 Escolha outro')}
- let discount=0,coupon=$('coupon').value.trim();if(state.config.coupon&&coupon.toLowerCase()===state.config.coupon.toLowerCase())discount=t.price*Number(state.config.couponPct||0)/100;
+ if(!db||!online)return toast('Sem internet agora 😕 Seu horário NÃO foi reservado — tente de novo quando a conexão voltar');
+ let discount=0,coupon=$('coupon').value.trim();
+ if(state.config.couponHash&&coupon&&await hash(coupon.toLowerCase())===state.config.couponHash)discount=t.price*Number(state.config.couponPct||0)/100;
  let code='LELE-'+Math.random().toString(36).slice(2,8).toUpperCase();
- let b={id:Date.now(),code,name,phone,professional:prof,day:selDay,time:selTime,services:t.items.map(x=>x.name),price:t.price-discount,discount,dur:t.dur,notes:$('notes').value.trim(),status:'agendado',created:new Date().toISOString()};
- state.bookings.push(b);save();render();
+ let id='b'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+ let b={id,code,name,phone,professional:prof,day:selDay,time:selTime,services:t.items.map(x=>x.name),price:t.price-discount,discount,dur:t.dur,notes:$('notes').value.trim(),status:'agendado',created:new Date().toISOString()};
+ let travaRef=refLele('horarios/'+chaveTrava(prof,selDay,selTime));
+ try{
+  let res=await travaRef.transaction(atual=>tentarTrava(atual,Date.now()));
+  if(!res.committed){selTime='';render();return toast('Esse horário acabou de ficar ocupado 🔒 Escolha outro')}
+  try{await refLele('agenda/'+id).set(b)}
+  catch(e){await travaRef.remove().catch(()=>{});throw e}
+ }catch(e){return toast('Não consegui reservar agora 😕 Nada foi confirmado — confira a internet e tente de novo')}
+ state.bookings=[...state.bookings.filter(x=>x.id!==id),b];save();render();
  let msg=`Olá, ${state.config.name}! Agendei pelo site 💖\nCódigo: ${code}\nNome: ${name}\nServiço: ${b.services.join(', ')}\nProfissional: ${prof}\nDia: ${selDay} às ${selTime}\nTotal: ${money(b.price)}`;
  let wa=state.config.whatsapp?`https://wa.me/${state.config.whatsapp.replace(/\D/g,'')}?text=${encodeURIComponent(msg)}`:`https://wa.me/?text=${encodeURIComponent(msg)}`;
  openModal(`<h2>✅ Horário reservado!</h2><p><b>${esc(code)}</b></p><p>${esc(b.services.join(', '))}<br>${esc(selDay)} às ${esc(selTime)} com ${esc(prof)}</p><p class="price">${money(b.price)}</p><a href="${wa}" target="_blank"><button class="btn" style="width:100%">💬 Enviar confirmação no WhatsApp</button></a><button class="btn btn2" style="width:100%;margin-top:8px" onclick="closeModal()">Fechar</button>`);
 }
 async function hash(t){let b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
 async function openAdmin(){
- if(!state.adminHash){openModal(`<h2>🔐 Criar senha do salão</h2><p class="muted">Quem criar primeiro fica com o painel. Crie a sua antes de divulgar o link.</p><input id="admPass" type="password" placeholder="Crie uma senha"><button class="btn" style="width:100%" onclick="createAdmin()">Criar e entrar</button>`);return}
+ if(!db||!online)return toast('Sem internet agora 😕 O painel precisa de conexão para abrir');
+ if(!hashCarregado){try{hashNuvem=(await refLele('adminHash').once('value')).val()||'';hashCarregado=true;state.adminHash=hashNuvem;save()}catch(e){return toast('Não consegui falar com a nuvem 😕 Tente de novo')}}
+ if(!hashNuvem){openModal(`<h2>🔐 Criar senha do salão</h2><p class="muted">Quem criar primeiro fica com o painel, em qualquer celular. Crie a sua antes de divulgar o link.</p><input id="admPass" type="password" placeholder="Crie uma senha"><button class="btn" style="width:100%" onclick="createAdmin()">Criar e entrar</button>`);return}
  openModal(`<h2>🔐 Painel do salão</h2><input id="admPass" type="password" placeholder="Senha"><button class="btn" style="width:100%" onclick="loginAdmin()">Entrar</button>`);
 }
-async function createAdmin(){let p=$('admPass').value;if(p.length<4)return toast('Senha com pelo menos 4 caracteres');state.adminHash=await hash(p);save();adminPanel()}
-async function loginAdmin(){if(await hash($('admPass').value)!==state.adminHash)return toast('Senha incorreta');adminPanel()}
+async function createAdmin(){
+ let p=$('admPass').value;if(p.length<4)return toast('Senha com pelo menos 4 caracteres');
+ if(!db||!online)return toast('Sem internet agora 😕 A senha não foi criada');
+ let h=await hash(p);
+ try{let res=await refLele('adminHash').transaction(atual=>atual?undefined:h);
+  if(!res.committed){hashNuvem=res.snapshot.val()||'';toast('A senha já foi criada em outro aparelho — entre com ela');return openAdmin()}
+ }catch(e){return toast('Não consegui criar a senha agora 😕 Tente de novo')}
+ hashNuvem=h;state.adminHash=h;save();escutarAgenda();adminPanel();
+}
+async function loginAdmin(){
+ let atual=hashNuvem||state.adminHash;
+ if(await hash($('admPass').value)!==atual)return toast('Senha incorreta');
+ escutarAgenda();adminPanel();
+}
+
+function kpiHtml(active,rev){return `<div>Agendamentos<br><b>${active.length}</b></div><div>Total agendado<br><b>${money(rev)}</b></div><div>Clientes<br><b>${new Set(active.map(b=>b.phone)).size}</b></div>`}
+function agendaHtml(active){return active.slice().sort((a,b)=>(a.day+a.time).localeCompare(b.day+b.time)).map(b=>`<div class="card"><b>${esc(b.day)} ${esc(b.time)}</b> • ${esc(b.name)}<br>${esc((b.services||[]).join(', '))} com ${esc(b.professional)}<br>${money(b.price)} • ${esc(b.code)}<div class="row"><a target="_blank" href="https://wa.me/${String(b.phone||'').replace(/\D/g,'')}"><button class="btn btn2">💬 WhatsApp</button></a><button class="btn btn2" onclick="cancelBooking('${esc(b.id)}')">Cancelar / liberar horário</button></div></div>`).join('')||'<p>Nenhum agendamento.</p>'}
+function travasOrfas(){let out=[];Object.keys(travas||{}).forEach(pk=>Object.keys(travas[pk]||{}).forEach(day=>Object.keys(travas[pk][day]||{}).forEach(hm=>{
+ let time=hm.slice(0,2)+':'+hm.slice(2);
+ if(!state.bookings.some(b=>b.status!=='cancelado'&&chaveProf(b.professional)===pk&&b.day===day&&b.time===time))out.push({pk,day,time,hm})})));
+ return out}
+function travasHtml(){let orfas=travasOrfas();if(!orfas.length)return'';
+ return `<h3>🔒 Horários travados sem agendamento</h3><p class="muted">Sobrou de uma reserva interrompida. Libere para voltar a vender o horário.</p>`+orfas.map(o=>`<div class="card"><b>${esc(o.day)} ${esc(o.time)}</b><div class="row"><button class="btn btn2" onclick="liberarTrava('${esc(o.pk)}','${esc(o.day)}','${esc(o.hm)}')">Liberar horário</button></div></div>`).join('')}
+async function liberarTrava(pk,day,hm){try{await gravarNuvem('horarios/'+pk+'/'+day+'/'+hm,null);toast('Horário liberado ✅')}catch(e){toast('Sem conexão — o horário continua travado 😕')}}
+function atualizarPainelAgenda(){let a=$('admAgenda');if(!a)return;let active=state.bookings.filter(b=>b.status!=='cancelado');
+ a.innerHTML=agendaHtml(active);let k=$('admKpi');if(k)k.innerHTML=kpiHtml(active,active.reduce((x,b)=>x+Number(b.price),0));
+ let t=$('admTravas');if(t)t.innerHTML=travasHtml()}
+function capturarPainel(){if(!$('cfgName'))return;state.config.name=$('cfgName').value;state.config.whatsapp=$('cfgWhats').value;
+ state.config.open=$('cfgOpen').value||state.config.open;state.config.close=$('cfgClose').value||state.config.close;
+ state.config.couponPct=Number($('cfgCouponPct').value||0)}
 function adminPanel(){
+ adminOpen=true;
  let active=state.bookings.filter(b=>b.status!=='cancelado'),rev=active.reduce((a,b)=>a+Number(b.price),0);
- openModal(`<h2>💖 Painel ${esc(state.config.name)}</h2><div class="kpi"><div>Agendamentos<br><b>${active.length}</b></div><div>Total agendado<br><b>${money(rev)}</b></div><div>Clientes<br><b>${new Set(active.map(b=>b.phone)).size}</b></div></div>
+ openModal(`<h2>💖 Painel ${esc(state.config.name)}</h2><div class="kpi" id="admKpi">${kpiHtml(active,rev)}</div>
  <h3>🟢 Loja / horários</h3><label>Nome do salão</label><input id="cfgName" value="${esc(state.config.name)}"><label>WhatsApp do salão</label><input id="cfgWhats" value="${esc(state.config.whatsapp)}" placeholder="5561999999999">
  <label>Dias abertos</label><div class="row">${[0,1,2,3,4,5,6].map(d=>`<button class="chip ${state.config.days.includes(d)?'on':''}" onclick="toggleDay(${d})">${dayName(d).slice(0,3)}</button>`).join('')}</div>
  <div class="row"><span style="flex:1"><label>Abre</label><input id="cfgOpen" type="time" value="${state.config.open}"></span><span style="flex:1"><label>Fecha</label><input id="cfgClose" type="time" value="${state.config.close}"></span></div>
- <label>Cupom secreto</label><input id="cfgCoupon" value="${esc(state.config.coupon)}"><label>Desconto do cupom %</label><input id="cfgCouponPct" type="number" value="${state.config.couponPct}">
+ <label>Cupom secreto ${state.config.couponHash?'(já tem um salvo — digite só para trocar)':''}</label><input id="cfgCoupon" value="" placeholder="Digite o código do cupom"><label><input type="checkbox" id="cfgCouponOff" style="width:auto"> Remover o cupom</label><label>Desconto do cupom %</label><input id="cfgCouponPct" type="number" value="${state.config.couponPct}">
  <button class="btn" style="width:100%" onclick="saveConfig()">Salvar configurações</button>
- <h3>📅 Agenda</h3>${active.sort((a,b)=>(a.day+a.time).localeCompare(b.day+b.time)).map(b=>`<div class="card"><b>${esc(b.day)} ${esc(b.time)}</b> • ${esc(b.name)}<br>${esc(b.services.join(', '))} com ${esc(b.professional)}<br>${money(b.price)} • ${esc(b.code)}<div class="row"><a target="_blank" href="https://wa.me/${b.phone.replace(/\D/g,'')}"><button class="btn btn2">💬 WhatsApp</button></a><button class="btn btn2" onclick="cancelBooking(${b.id})">Cancelar / liberar horário</button></div></div>`).join('')||'<p>Nenhum agendamento.</p>'}
+ <h3>📅 Agenda</h3><div id="admAgenda">${agendaHtml(active)}</div><div id="admTravas">${travasHtml()}</div>
  <h3>💇‍♀️ Serviços e preços</h3>${state.services.map((s,i)=>`<div class="card"><label>Nome</label><input id="svcName${i}" value="${esc(s.name)}"><div class="row"><span style="flex:1"><label>Preço</label><input id="svcPrice${i}" type="number" step="0.01" value="${s.price}"></span><span style="flex:1"><label>Minutos</label><input id="svcDur${i}" type="number" value="${s.dur}"></span></div><label><input type="checkbox" id="svcActive${i}" ${s.active?'checked':''} style="width:auto"> Ativo no site</label></div>`).join('')}
  <button class="btn" style="width:100%" onclick="saveServices()">Salvar serviços</button><button class="btn btn2" style="width:100%;margin-top:8px" onclick="closeModal()">Fechar painel</button>`);
 }
-function toggleDay(d){let days=state.config.days;if(days.includes(d)){if(days.length===1)return toast('Deixe pelo menos um dia aberto');state.config.days=days.filter(x=>x!==d)}else state.config.days=[...days,d].sort();save();render();adminPanel()}
-function saveConfig(){state.config.name=$('cfgName').value.trim()||'Salão da Lelé';state.config.whatsapp=$('cfgWhats').value.trim();state.config.open=$('cfgOpen').value;state.config.close=$('cfgClose').value;state.config.coupon=$('cfgCoupon').value.trim();state.config.couponPct=Number($('cfgCouponPct').value||0);save();render();toast('Configurações salvas ✅');adminPanel()}
-function saveServices(){state.services.forEach((s,i)=>{s.name=$('svcName'+i).value;s.price=Number($('svcPrice'+i).value);s.dur=Number($('svcDur'+i).value);s.active=$('svcActive'+i).checked});save();render();toast('Serviços salvos ✅');adminPanel()}
-function cancelBooking(id){if(!window._cancelArm||window._cancelArm!==id){window._cancelArm=id;toast('Toque de novo para cancelar e liberar');return}let b=state.bookings.find(x=>x.id===id);if(b)b.status='cancelado';save();render();adminPanel()}
+async function toggleDay(d){capturarPainel();let days=state.config.days;
+ if(days.includes(d)){if(days.length===1)return toast('Deixe pelo menos um dia aberto');state.config.days=days.filter(x=>x!==d)}
+ else state.config.days=[...days,d].sort();
+ save();render();adminPanel();
+ try{await gravarNuvem('config',state.config)}catch(e){toast('Dia alterado só neste celular 😕 Sem conexão para avisar os outros — abra o painel com internet e toque em Salvar configurações')}}
+async function saveConfig(){capturarPainel();state.config.name=(state.config.name||'').trim()||'Salão da Lelé';state.config.whatsapp=(state.config.whatsapp||'').trim();
+ let novoCupom=$('cfgCoupon').value.trim();
+ if($('cfgCouponOff').checked)state.config.couponHash='';
+ else if(novoCupom)state.config.couponHash=await hash(novoCupom.toLowerCase());
+ save();render();
+ try{await gravarNuvem('config',state.config);toast('Configurações salvas e já valendo em todos os celulares ✅')}
+ catch(e){toast('Salvo só neste celular 😕 Sem conexão — toque em Salvar de novo quando a internet voltar')}
+ adminPanel()}
+async function saveServices(){state.services.forEach((s,i)=>{s.name=$('svcName'+i).value;s.price=Number($('svcPrice'+i).value);s.dur=Number($('svcDur'+i).value);s.active=$('svcActive'+i).checked});
+ save();render();
+ try{await gravarNuvem('services',state.services);toast('Serviços salvos e já valendo em todos os celulares ✅')}
+ catch(e){toast('Salvo só neste celular 😕 Sem conexão — toque em Salvar de novo quando a internet voltar')}
+ adminPanel()}
+async function cancelBooking(id){if(!window._cancelArm||window._cancelArm!==id){window._cancelArm=id;toast('Toque de novo para cancelar e liberar');return}
+ window._cancelArm=null;let b=state.bookings.find(x=>x.id===id);if(!b)return;
+ try{await gravarNuvem('agenda/'+id+'/status','cancelado');
+     await gravarNuvem('horarios/'+chaveTrava(b.professional,b.day,b.time),null);
+     b.status='cancelado';save();render();adminPanel();toast('Cancelado — horário livre em todos os celulares ✅')}
+ catch(e){toast('Não consegui cancelar na nuvem 😕 O horário continua ocupado — tente com internet')}}
 $('professional').onchange=()=>{selTime='';render()};
 let deferred;addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e});
 $('installBtn').onclick=async()=>{if(deferred){deferred.prompt();await deferred.userChoice;deferred=null}else toast('Chrome ⋮ ou Compartilhar → Adicionar à tela inicial')};
 $('installX').onclick=()=>$('installBar').remove();if(matchMedia('(display-mode: standalone)').matches)$('installBar').remove();
 addEventListener('error',()=>{try{let k='leleReload';if(Date.now()-Number(sessionStorage.getItem(k)||0)>600000){sessionStorage.setItem(k,Date.now());location.reload()}}catch(e){}});
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
-render();
+render();iniciarSync();
 </script></body></html>
