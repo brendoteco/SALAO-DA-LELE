@@ -14,13 +14,14 @@ input,select,textarea{width:100%;padding:13px;border:2px solid #ecd0da;border-ra
 .tabs{display:flex;gap:8px;overflow:auto;padding:8px 0}.hidden{display:none!important}.totalbar{position:sticky;bottom:10px;background:#33202a;color:#fff;border-radius:18px;padding:14px;display:flex;justify-content:space-between;align-items:center;gap:10px;box-shadow:0 12px 30px #0004}
 .kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.kpi div{background:#fff1f5;border-radius:16px;padding:14px}.kpi b{font-size:24px;color:#7c2d4e}
 footer{text-align:center;color:#856474;padding:28px}.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:86px;background:#33202a;color:#fff;padding:12px 18px;border-radius:999px;z-index:99;display:none}
-@media(max-width:560px){.hero h1{font-size:34px}.totalbar{align-items:stretch;flex-direction:column}}
+body.tema-natal{--acc:#166534}body.tema-natal .hero{background:linear-gradient(135deg,#052e16,#166534 55%,#b91c1c)}body.tema-anonovo .hero{background:linear-gradient(135deg,#111827,#7c2d12 55%,#c99700)}.floats{position:fixed;right:12px;bottom:96px;z-index:40;display:flex;flex-direction:column;gap:8px}.floats button{border:0;border-radius:999px;padding:12px 16px;font-weight:900;box-shadow:0 8px 24px #0003;background:#25d366;color:#fff}.floats button.share{background:#7c2d4e}@media(max-width:560px){.hero h1{font-size:34px}.totalbar{align-items:stretch;flex-direction:column}}
 </style></head><body>
 <div class="install" id="installBar"><span>📲 Instalar o Salão da Lelé no celular</span><span><button id="installBtn">Instalar</button> <button id="installX" aria-label="Fechar">✕</button></span></div>
 <header class="top"><div class="brand"><span id="salonNameTop">Salão da Lelé</span><small>BELEZA • CABELO • AUTOESTIMA</small></div><div class="row"><button class="chip" onclick="openAdmin()">Sou do salão</button><button class="btn" onclick="scrollToId('agendar')">Agendar</button></div></header>
-<section class="hero"><span class="badge">✨ Atendimento com hora marcada</span><h1 id="salonNameHero">Salão da Lelé</h1><p>Cabelo, unhas e estética com carinho, técnica e aquele cuidado que você merece.</p><div class="row" style="justify-content:center"><button class="btn btnGold" onclick="quickBook()">⚡ Agendar em 1 toque</button><button class="btn btn2" onclick="scrollToId('servicos')">Ver serviços</button></div><p id="openInfo" class="badge"></p></section>
+<section class="hero"><span class="badge">✨ Atendimento com hora marcada</span><h1 id="salonNameHero">Salão da Lelé</h1><p>Cabelo, unhas e estética com carinho, técnica e aquele cuidado que você merece.</p><div class="row" style="justify-content:center"><button class="btn btnGold" onclick="quickBook()">⚡ Agendar em 1 toque</button><button class="btn btn2" onclick="scrollToId('servicos')">Ver serviços</button></div><p id="openInfo" class="badge"></p><p id="closedInfo" class="badge hidden"></p></section>
 <main class="wrap">
-<section id="servicos"><h2>💇‍♀️ Serviços</h2><div class="tabs" id="cats"></div><div class="grid" id="services"></div></section>
+<section id="videoBox" class="card hidden" style="margin-top:18px"><h2>🎬 Conheça o salão</h2><div id="videoFrame"></div></section>
+<section id="servicos"><h2>💇‍♀️ Serviços</h2><div class="row"><button class="btn btn2" onclick="voiceService()">🎙️ Falar o serviço</button><button class="btn btn2" onclick="shareSalon()">📣 Compartilhar / indicar amiga</button></div><div class="tabs" id="cats"></div><div class="grid" id="services"></div></section>
 <section class="card" style="margin-top:18px"><h2>🎁 Pacotes & promoções</h2><p class="muted">Escolha um pacote pronto ou use seu cupom no agendamento. O código do cupom nunca aparece no site.</p><div class="grid" id="packages"></div></section>
 <section id="agendar" class="card" style="margin-top:18px"><h2>📅 Agendar horário</h2>
 <div id="chosen" class="muted">Nenhum serviço escolhido ainda.</div>
@@ -36,12 +37,13 @@ footer{text-align:center;color:#856474;padding:28px}.toast{position:fixed;left:5
 <section class="card" style="margin-top:18px"><h2>⭐ Como funciona</h2><div class="grid"><div>1️⃣ Escolha o serviço</div><div>2️⃣ Escolha dia e hora livres</div><div>3️⃣ Confirme e receba seu código</div></div></section>
 </main>
 <div class="wrap"><div class="totalbar"><span id="totalText">Total: R$ 0,00 • 0 min</span><button class="btn btnGold" onclick="scrollToId('agendar')">Continuar agendamento</button></div></div>
-<footer>Salão da Lelé • Feito com carinho 💖<br><span id="footerHours"></span></footer>
+<footer><span id="footerName">Salão da Lelé</span> • Feito com carinho 💖<br><span id="footerHours"></span><br><span id="footerExtra"></span></footer>
+<div class="floats"><button id="waFloat" class="hidden" onclick="openWhats()">💬 WhatsApp</button><button class="share" onclick="shareSalon()">📣 Indicar</button></div>
 <div class="modal" id="modal"><div class="sheet" id="sheet"></div></div><div class="toast" id="toast"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script>
-const VERSION='2026-12-22-salao-lele-v2-sync';
+const VERSION='2026-12-22-salao-lele-completo';
 const DEFAULT_SERVICES=[
 {id:'corte',cat:'Cabelo',name:'Corte feminino',desc:'Corte personalizado, lavagem e finalização.',price:70,dur:60,icon:'✂️',active:true},
 {id:'escova',cat:'Cabelo',name:'Escova modelada',desc:'Lavagem, escova e acabamento com brilho.',price:60,dur:50,icon:'💨',active:true},
@@ -53,7 +55,7 @@ const DEFAULT_SERVICES=[
 {id:'pedicure',cat:'Unhas',name:'Pedicure',desc:'Cuidado completo dos pés e esmaltação.',price:40,dur:50,icon:'🦶',active:true},
 {id:'sobrancelha',cat:'Estética',name:'Design de sobrancelha',desc:'Desenho conforme o formato do rosto.',price:40,dur:30,icon:'🌿',active:true},
 {id:'maquiagem',cat:'Estética',name:'Maquiagem social',desc:'Maquiagem para festa, foto e eventos.',price:120,dur:60,icon:'💄',active:true}];
-const DEFAULT_STATE={config:{name:'Salão da Lelé',whatsapp:'',days:[2,3,4,5,6],open:'09:00',close:'18:00',slot:30,couponHash:'',couponPct:10,mode:'auto'},services:DEFAULT_SERVICES,professionals:['Lelé','Equipe'],bookings:[],adminHash:''};
+const DEFAULT_STATE={config:{name:'Salão da Lelé',whatsapp:'',days:[2,3,4,5,6],open:'09:00',close:'18:00',slot:30,couponHash:'',couponPct:10,mode:'auto',pixKey:'',pixSinalPct:0,theme:'normal',videoUrl:'',address:'',instagram:'',googleReview:'',packagePct:10,packagesOn:true,slotMin:30},services:DEFAULT_SERVICES,professionals:['Lelé','Equipe'],bookings:[],adminHash:''};
 let state=load(),cat='Todos',chosen=new Set(),selDay='',selTime='';
 function load(){try{let s=JSON.parse(localStorage.getItem('salaoLele')||'null');if(s&&s.services)return Object.assign(structuredClone(DEFAULT_STATE),s)}catch(e){}return structuredClone(DEFAULT_STATE)}
 function save(){localStorage.setItem('salaoLele',JSON.stringify(state))}
@@ -83,7 +85,7 @@ function comoLista(v){if(!v)return[];return Array.isArray(v)?v.filter(Boolean):O
 function setSyncStatus(){let el=$('syncStatus');if(el)el.textContent=online?'🟢 Horários ao vivo — o que você reservar aparece na hora no painel do salão.':'🟡 Sem conexão agora — dá pra olhar os serviços, mas o agendamento só confirma quando a internet voltar.'}
 function iniciarSync(){
  try{if(!window.firebase)throw new Error('sem firebase');firebase.initializeApp(FIREBASE_CONFIG);db=firebase.database()}catch(e){db=null;online=false;setSyncStatus();return}
- db.ref('.info/connected').on('value',s=>{online=!!s.val();setSyncStatus()});
+ db.ref('.info/connected').on('value',s=>{online=!!s.val();setSyncStatus();if(online){let pr=refLele('presenca/'+Math.random().toString(36).slice(2,10));pr.set({em:Date.now()});pr.onDisconnect().remove()}});
  /* Primeira vez: semeia config/serviços/profissionais só se ainda não existirem
     (transação aborta se já houver — celular velho nunca sobrescreve). */
  refLele('config').transaction(a=>a===null?state.config:undefined);
@@ -97,7 +99,8 @@ function iniciarSync(){
    if(selTime&&selDay&&occupied(selDay,selTime,$('professional').value||state.professionals[0])){selTime='';toast('Esse horário acabou de ficar ocupado 🔒 Escolha outro')}
    render();if(adminOpen)atualizarPainelAgenda()});
 }
-function escutarAgenda(){ /* só depois do login do salão */
+let presencaN=0;function escutarAgenda(){ /* só depois do login do salão */
+ refLele('presenca').on('value',s=>{presencaN=Object.keys(s.val()||{}).length;if(adminOpen)atualizarPainelAgenda()});
  refLele('agenda').on('value',s=>{state.bookings=comoLista(s.val());save();render();if(adminOpen)atualizarPainelAgenda()});
 }
 async function gravarNuvem(p,valor){if(!db||!online)throw new Error('offline');await refLele(p).set(valor)}
@@ -108,23 +111,32 @@ function toast(m){$('toast').textContent=m;$('toast').style.display='block';setT
 function scrollToId(id){$(id).scrollIntoView({behavior:'smooth'})}
 function dayName(d){return['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'][d]}
 function isOpenDay(date){return state.config.days.includes(date.getDay())}
-function nextDays(n=14){let out=[],d=new Date();d.setHours(0,0,0,0);while(out.length<n){if(isOpenDay(d))out.push(new Date(d));d.setDate(d.getDate()+1)}return out}
+function nextDays(n=14){let out=[],d=new Date();d.setHours(0,0,0,0);let hoje=iso(d);while(out.length<n){let ok=isOpenDay(d);if(iso(d)===hoje&&state.config.mode==='fechada')ok=false;if(iso(d)===hoje&&state.config.mode==='aberta')ok=true;if(ok)out.push(new Date(d));d.setDate(d.getDate()+1)}return out}
 function iso(d){return d.toISOString().slice(0,10)}
-function slotsFor(day){let[oH,oM]=state.config.open.split(':').map(Number),[cH,cM]=state.config.close.split(':').map(Number),out=[];for(let m=oH*60+oM;m<cH*60+cM;m+=Number(state.config.slot||30))out.push(String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'));return out}
+function slotsFor(day){let[oH,oM]=state.config.open.split(':').map(Number),[cH,cM]=state.config.close.split(':').map(Number),out=[];for(let m=oH*60+oM;m<cH*60+cM;m+=Number(state.config.slotMin||state.config.slot||30))out.push(String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'));return out}
+function slotsCovered(time,dur,slotMin){let[h,m]=String(time).split(':').map(Number),start=h*60+m,n=Math.max(1,Math.ceil(Number(dur||slotMin)/Number(slotMin||30))),out=[];for(let i=0;i<n;i++){let t=start+i*Number(slotMin||30);out.push(String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0'))}return out}
+function isPastSlot(day,time,now){now=now||new Date();let d=new Date(day+'T'+time+':00');return d<=now}
+function youtubeId(u){let m=String(u||'').match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{6,})/);return m?m[1]:''}
+function normTxt(t){return String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')}
+function matchServiceByVoice(text,services){let t=normTxt(text);return services.filter(x=>x.active).find(x=>t.includes(normTxt(x.name).split(' ')[0]))||null}
 function occupied(day,time,prof){let t=travas[chaveProf(prof)];return!!(t&&t[day]&&t[day][String(time).replace(':','')])}
 function total(){let s=state.services.filter(x=>chosen.has(x.id));return{price:s.reduce((a,x)=>a+Number(x.price),0),dur:s.reduce((a,x)=>a+Number(x.dur),0),items:s}}
 function render(){
- $('salonNameTop').textContent=state.config.name;$('salonNameHero').textContent=state.config.name;
+ document.body.className=state.config.theme==='natal'?'tema-natal':state.config.theme==='anonovo'?'tema-anonovo':'';$('salonNameTop').textContent=state.config.name;$('salonNameHero').textContent=state.config.name;$('footerName').textContent=state.config.name;
+ let yid=youtubeId(state.config.videoUrl);$('videoBox').classList.toggle('hidden',!yid);if(yid&&!$('videoFrame').innerHTML)$('videoFrame').innerHTML=`<iframe width="100%" height="315" style="border:0;border-radius:16px" loading="lazy" src="https://www.youtube.com/embed/${yid}?rel=0" allowfullscreen title="Vídeo do salão"></iframe>`;if(!yid)$('videoFrame').innerHTML='';
+ $('waFloat').classList.toggle('hidden',!state.config.whatsapp);
+ $('footerExtra').innerHTML=[state.config.address?esc(state.config.address):'',state.config.instagram?esc(state.config.instagram):'',state.config.googleReview?`<a href="${esc(state.config.googleReview)}" target="_blank">⭐ Avaliar no Google</a>`:''].filter(Boolean).join(' • ');
+ $('closedInfo').classList.toggle('hidden',state.config.mode!=='fechada');$('closedInfo').textContent=state.config.mode==='fechada'?'🔴 Fechado agora — agende para o próximo dia aberto':' ';
  let days=state.config.days.map(dayName).join(', ');$('openInfo').textContent='🕘 '+days+' • '+state.config.open+' às '+state.config.close;$('footerHours').textContent=days+' • '+state.config.open+' às '+state.config.close;
  let cats=['Todos',...new Set(state.services.filter(s=>s.active).map(s=>s.cat))];
  $('cats').innerHTML=cats.map(c=>`<button class="chip ${c===cat?'on':''}" onclick="cat='${esc(c)}';render()">${esc(c)}</button>`).join('');
  $('services').innerHTML=state.services.filter(s=>s.active&&(cat==='Todos'||s.cat===cat)).map(s=>`<article class="card"><div style="font-size:34px">${s.icon||'✨'}</div><h3>${esc(s.name)}</h3><p class="muted">${esc(s.desc)}</p><p class="price">${money(s.price)}</p><p class="muted">⏱️ ${s.dur} min</p><div class="row"><button class="btn ${chosen.has(s.id)?'btnGold':''}" onclick="toggleService('${s.id}')">${chosen.has(s.id)?'✓ Escolhido':'Adicionar'}</button><button class="btn btn2" onclick="details('${s.id}')">Ver detalhes</button></div></article>`).join('')||'<p>Nenhum serviço ativo.</p>';
- $('packages').innerHTML=[['Dia de Princesa',['corte','hidratacao','manicure']],['Cabelo Renovado',['corte','escova']],['Mãos & Pés',['manicure','pedicure']]].map(([n,ids])=>{let items=state.services.filter(s=>ids.includes(s.id)&&s.active),p=items.reduce((a,x)=>a+Number(x.price),0)*.9;return`<div class="card"><h3>🎁 ${n}</h3><p class="muted">${items.map(x=>esc(x.name)).join(' + ')}</p><p class="price">${money(p)}</p><button class="btn" onclick="choosePackage('${ids.join(',')}')">Quero esse pacote</button></div>`}).join('');
+ $('packages').innerHTML=state.config.packagesOn===false?'<p class="muted">Pacotes em breve 💖</p>':[['Dia de Princesa',['corte','hidratacao','manicure']],['Cabelo Renovado',['corte','escova']],['Mãos & Pés',['manicure','pedicure']]].map(([n,ids])=>{let items=state.services.filter(s=>ids.includes(s.id)&&s.active),p=items.reduce((a,x)=>a+Number(x.price),0)*(1-Number(state.config.packagePct??10)/100);return`<div class="card"><h3>🎁 ${n}</h3><p class="muted">${items.map(x=>esc(x.name)).join(' + ')}</p><p class="price">${money(p)}</p><button class="btn" onclick="choosePackage('${ids.join(',')}')">Quero esse pacote</button></div>`}).join('');
  let profAntes=$('professional').value;$('professional').innerHTML=state.professionals.map(p=>`<option>${esc(p)}</option>`).join('');if(state.professionals.includes(profAntes))$('professional').value=profAntes;
  let nd=nextDays();if(!selDay||!nd.some(d=>iso(d)===selDay))selDay=iso(nd[0]);
  $('days').innerHTML=nd.map(d=>`<button class="chip ${iso(d)===selDay?'on':''}" onclick="selDay='${iso(d)}';selTime='';render()">${dayName(d.getDay()).slice(0,3)} ${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}</button>`).join('');
  let prof=$('professional').value||state.professionals[0];if(selTime&&occupied(selDay,selTime,prof))selTime='';
- $('slots').innerHTML=slotsFor(selDay).map(t=>{let lock=occupied(selDay,t,prof);return`<button class="chip slot ${selTime===t?'on':''} ${lock?'lock':''}" ${lock?'disabled':''} onclick="selTime='${t}';render()">${lock?'🔒 ':''}${t}</button>`}).join('');
+ $('slots').innerHTML=slotsFor(selDay).map(t=>{let durSel=total().dur||Number(state.config.slotMin||30);let lock=occupied(selDay,t,prof)||isPastSlot(selDay,t)||slotsCovered(t,durSel,state.config.slotMin||30).some(x=>occupied(selDay,x,prof));return`<button class="chip slot ${selTime===t?'on':''} ${lock?'lock':''}" ${lock?'disabled':''} onclick="selTime='${t}';render()">${lock?'🔒 ':''}${t}</button>`}).join('');
  let t=total();$('chosen').innerHTML=t.items.length?t.items.map(x=>'✓ '+esc(x.name)).join('<br>'):'Nenhum serviço escolhido ainda.';
  $('totalText').textContent='Total: '+money(t.price)+' • '+t.dur+' min';
 }
@@ -145,18 +157,25 @@ async function confirmBooking(){
  let code='LELE-'+Math.random().toString(36).slice(2,8).toUpperCase();
  let id='b'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
  let b={id,code,name,phone,professional:prof,day:selDay,time:selTime,services:t.items.map(x=>x.name),price:t.price-discount,discount,dur:t.dur,notes:$('notes').value.trim(),status:'agendado',created:new Date().toISOString()};
- let travaRef=refLele('horarios/'+chaveTrava(prof,selDay,selTime));
+ let cobertos=slotsCovered(selTime,t.dur,state.config.slotMin||30);let travaRef=refLele('horarios/'+chaveTrava(prof,selDay,selTime));
  try{
-  let res=await travaRef.transaction(atual=>tentarTrava(atual,Date.now()));
-  if(!res.committed){selTime='';render();return toast('Esse horário acabou de ficar ocupado 🔒 Escolha outro')}
+  for(let ct of cobertos){let r=await refLele('horarios/'+chaveTrava(prof,selDay,ct)).transaction(atual=>tentarTrava(atual,Date.now()));
+   if(!r.committed){for(let x of cobertos)await refLele('horarios/'+chaveTrava(prof,selDay,x)).remove().catch(()=>{});selTime='';render();return toast('Esse horário acabou de ficar ocupado 🔒 Escolha outro')}}
   try{await refLele('agenda/'+id).set(b)}
-  catch(e){await travaRef.remove().catch(()=>{});throw e}
+  catch(e){for(let x of cobertos)await refLele('horarios/'+chaveTrava(prof,selDay,x)).remove().catch(()=>{});throw e}
  }catch(e){return toast('Não consegui reservar agora 😕 Nada foi confirmado — confira a internet e tente de novo')}
- state.bookings=[...state.bookings.filter(x=>x.id!==id),b];save();render();
+ state.bookings=[...state.bookings.filter(x=>x.id!==id),b];save();try{localStorage.setItem('leleCliente',JSON.stringify({name,phone}))}catch(e){}render();
  let msg=`Olá, ${state.config.name}! Agendei pelo site 💖\nCódigo: ${code}\nNome: ${name}\nServiço: ${b.services.join(', ')}\nProfissional: ${prof}\nDia: ${selDay} às ${selTime}\nTotal: ${money(b.price)}`;
  let wa=state.config.whatsapp?`https://wa.me/${state.config.whatsapp.replace(/\D/g,'')}?text=${encodeURIComponent(msg)}`:`https://wa.me/?text=${encodeURIComponent(msg)}`;
- openModal(`<h2>✅ Horário reservado!</h2><p><b>${esc(code)}</b></p><p>${esc(b.services.join(', '))}<br>${esc(selDay)} às ${esc(selTime)} com ${esc(prof)}</p><p class="price">${money(b.price)}</p><a href="${wa}" target="_blank"><button class="btn" style="width:100%">💬 Enviar confirmação no WhatsApp</button></a><button class="btn btn2" style="width:100%;margin-top:8px" onclick="closeModal()">Fechar</button>`);
+ openModal(`<h2>✅ Horário reservado!</h2><p><b>${esc(code)}</b></p><p>${esc(b.services.join(', '))}<br>${esc(selDay)} às ${esc(selTime)} com ${esc(prof)}</p><p class="price">${money(b.price)}</p>${state.config.pixKey&&Number(state.config.pixSinalPct)>0?`<p>💠 Sinal no Pix (${state.config.pixSinalPct}%): <b>${money(b.price*Number(state.config.pixSinalPct)/100)}</b><br>Chave: ${esc(state.config.pixKey)}</p><button class="btn btn2" style="width:100%;margin-bottom:8px" onclick="copyPix()">📋 Copiar chave Pix</button>`:''}<a href="${wa}" target="_blank"><button class="btn" style="width:100%">💬 Enviar confirmação no WhatsApp</button></a><button class="btn btn2" style="width:100%;margin-top:8px" onclick="closeModal()">Fechar</button>`);
 }
+function copyPix(){navigator.clipboard&&navigator.clipboard.writeText(state.config.pixKey||'');toast('Chave Pix copiada 💠')}
+function openWhats(){let n=(state.config.whatsapp||'').replace(/\D/g,'');if(n)open('https://wa.me/'+n+'?text='+encodeURIComponent('Olá, '+state.config.name+'! Quero agendar um horário 💖'),'_blank')}
+async function shareSalon(){let data={title:state.config.name,text:'Conheça o '+state.config.name+' 💖 Agende seu horário:',url:location.href};try{if(navigator.share)await navigator.share(data);else{await navigator.clipboard.writeText(data.text+' '+data.url);toast('Link copiado — manda pra sua amiga 📣')}}catch(e){}}
+function voiceService(){let SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return toast('Neste celular o microfone não abriu — toque no serviço, sem problema 💖');
+ let r=new SR();r.lang='pt-BR';r.onresult=e=>{let txt=e.results[0][0].transcript,s=matchServiceByVoice(txt,state.services);
+  if(s){chosen.add(s.id);render();scrollToId('agendar');toast('Entendi: '+s.name+' 💖')}else toast('Só para eu não errar: toque no serviço que você quer 💖')};
+ r.onerror=()=>toast('Não consegui ouvir direito, me desculpe — toque no serviço 💖');r.start();toast('🎙️ Pode falar o serviço…')}
 async function hash(t){let b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
 async function openAdmin(){
  if(!db||!online)return toast('Sem internet agora 😕 O painel precisa de conexão para abrir');
@@ -179,8 +198,8 @@ async function loginAdmin(){
  escutarAgenda();adminPanel();
 }
 
-function kpiHtml(active,rev){return `<div>Agendamentos<br><b>${active.length}</b></div><div>Total agendado<br><b>${money(rev)}</b></div><div>Clientes<br><b>${new Set(active.map(b=>b.phone)).size}</b></div>`}
-function agendaHtml(active){return active.slice().sort((a,b)=>(a.day+a.time).localeCompare(b.day+b.time)).map(b=>`<div class="card"><b>${esc(b.day)} ${esc(b.time)}</b> • ${esc(b.name)}<br>${esc((b.services||[]).join(', '))} com ${esc(b.professional)}<br>${money(b.price)} • ${esc(b.code)}<div class="row"><a target="_blank" href="https://wa.me/${String(b.phone||'').replace(/\D/g,'')}"><button class="btn btn2">💬 WhatsApp</button></a><button class="btn btn2" onclick="cancelBooking('${esc(b.id)}')">Cancelar / liberar horário</button></div></div>`).join('')||'<p>Nenhum agendamento.</p>'}
+function kpiHtml(active,rev){let hoje=iso(new Date()),dh=active.filter(b=>b.day===hoje),rec=state.bookings.filter(b=>b.status==='atendida').reduce((a,b)=>a+Number(b.price),0);return `<div>Agendamentos<br><b>${active.length}</b></div><div>Hoje<br><b>${dh.length}</b></div><div>Total agendado<br><b>${money(rev)}</b></div><div>Recebido (atendidas)<br><b>${money(rec)}</b></div><div>Clientes<br><b>${new Set(active.map(b=>b.phone)).size}</b></div><div>No site agora<br><b>${presencaN}</b></div>`}
+function agendaHtml(active){return active.slice().sort((a,b)=>(a.day+a.time).localeCompare(b.day+b.time)).map(b=>`<div class="card"><b>${esc(b.day)} ${esc(b.time)}</b> • ${esc(b.name)}<br>${esc((b.services||[]).join(', '))} com ${esc(b.professional)}<br>${money(b.price)} • ${esc(b.code)}<div class="row"><a target="_blank" href="https://wa.me/${String(b.phone||'').replace(/\D/g,'')}"><button class="btn btn2">💬 WhatsApp</button></a><button class="btn btn2" onclick="clientHistory('${esc(b.phone)}')">🧾 Histórico</button><button class="btn btn2" onclick="setStatus('${esc(b.id)}','atendida')">✅ Atendida</button><button class="btn btn2" onclick="setStatus('${esc(b.id)}','faltou')">Faltou</button><button class="btn btn2" onclick="cancelBooking('${esc(b.id)}')">Cancelar / liberar horário</button></div></div>`).join('')||'<p>Nenhum agendamento.</p>'}
 function travasOrfas(){let out=[];Object.keys(travas||{}).forEach(pk=>Object.keys(travas[pk]||{}).forEach(day=>Object.keys(travas[pk][day]||{}).forEach(hm=>{
  let time=hm.slice(0,2)+':'+hm.slice(2);
  if(!state.bookings.some(b=>b.status!=='cancelado'&&chaveProf(b.professional)===pk&&b.day===day&&b.time===time))out.push({pk,day,time,hm})})));
@@ -193,20 +212,34 @@ function atualizarPainelAgenda(){let a=$('admAgenda');if(!a)return;let active=st
  let t=$('admTravas');if(t)t.innerHTML=travasHtml()}
 function capturarPainel(){if(!$('cfgName'))return;state.config.name=$('cfgName').value;state.config.whatsapp=$('cfgWhats').value;
  state.config.open=$('cfgOpen').value||state.config.open;state.config.close=$('cfgClose').value||state.config.close;
- state.config.couponPct=Number($('cfgCouponPct').value||0)}
+ state.config.couponPct=Number($('cfgCouponPct').value||0);
+ if($('cfgSlot')){state.config.slotMin=Number($('cfgSlot').value);state.config.address=$('cfgAddress').value;state.config.instagram=$('cfgInsta').value;state.config.googleReview=$('cfgGoogle').value;state.config.videoUrl=$('cfgVideo').value;state.config.theme=$('cfgTheme').value;state.config.pixKey=$('cfgPix').value.trim();state.config.pixSinalPct=Number($('cfgPixPct').value||0);state.config.packagePct=Number($('cfgPkgPct').value||0);state.config.packagesOn=$('cfgPkgOn').checked;
+  let profs=$('cfgProfs').value.split('\n').map(x=>x.trim()).filter(Boolean);if(profs.length)state.professionals=profs}}
 function adminPanel(){
  adminOpen=true;
  let active=state.bookings.filter(b=>b.status!=='cancelado'),rev=active.reduce((a,b)=>a+Number(b.price),0);
  openModal(`<h2>💖 Painel ${esc(state.config.name)}</h2><div class="kpi" id="admKpi">${kpiHtml(active,rev)}</div>
- <h3>🟢 Loja / horários</h3><label>Nome do salão</label><input id="cfgName" value="${esc(state.config.name)}"><label>WhatsApp do salão</label><input id="cfgWhats" value="${esc(state.config.whatsapp)}" placeholder="5561999999999">
+ <h3>🟢 Loja / horários</h3><label>Modo da loja</label><div class="row">${[['auto','🕐 Automático'],['aberta','🟢 Aberta agora'],['fechada','🔴 Fechada agora']].map(([v,n])=>`<button class="chip ${state.config.mode===v?'on':''}" onclick="setMode('${v}')">${n}</button>`).join('')}</div><p class="muted">Fechada agora: hoje não agenda, cliente agenda o próximo dia aberto. Aberta agora: hoje agenda mesmo fora dos dias marcados.</p><label>Nome do salão</label><input id="cfgName" value="${esc(state.config.name)}"><label>WhatsApp do salão</label><input id="cfgWhats" value="${esc(state.config.whatsapp)}" placeholder="5561999999999">
  <label>Dias abertos</label><div class="row">${[0,1,2,3,4,5,6].map(d=>`<button class="chip ${state.config.days.includes(d)?'on':''}" onclick="toggleDay(${d})">${dayName(d).slice(0,3)}</button>`).join('')}</div>
  <div class="row"><span style="flex:1"><label>Abre</label><input id="cfgOpen" type="time" value="${state.config.open}"></span><span style="flex:1"><label>Fecha</label><input id="cfgClose" type="time" value="${state.config.close}"></span></div>
  <label>Cupom secreto ${state.config.couponHash?'(já tem um salvo — digite só para trocar)':''}</label><input id="cfgCoupon" value="" placeholder="Digite o código do cupom"><label><input type="checkbox" id="cfgCouponOff" style="width:auto"> Remover o cupom</label><label>Desconto do cupom %</label><input id="cfgCouponPct" type="number" value="${state.config.couponPct}">
+ <label>Intervalo dos horários (min)</label><select id="cfgSlot"><option value="30" ${Number(state.config.slotMin||30)===30?'selected':''}>30 min</option><option value="60" ${Number(state.config.slotMin||30)===60?'selected':''}>60 min</option></select>
+ <label>Profissionais (uma por linha)</label><textarea id="cfgProfs">${esc(state.professionals.join('\n'))}</textarea>
+ <label>Endereço do salão</label><input id="cfgAddress" value="${esc(state.config.address||'')}" placeholder="Rua, quadra, bairro">
+ <label>Instagram</label><input id="cfgInsta" value="${esc(state.config.instagram||'')}" placeholder="@salaodalele">
+ <label>Link avaliação Google (⭐)</label><input id="cfgGoogle" value="${esc(state.config.googleReview||'')}" placeholder="https://...">
+ <label>🎬 Vídeo do salão (YouTube)</label><input id="cfgVideo" value="${esc(state.config.videoUrl||'')}" placeholder="Link do YouTube">
+ <label>🎨 Tema</label><select id="cfgTheme"><option value="normal" ${state.config.theme==='normal'?'selected':''}>Normal</option><option value="natal" ${state.config.theme==='natal'?'selected':''}>🎄 Natal</option><option value="anonovo" ${state.config.theme==='anonovo'?'selected':''}>✨ Ano Novo</option></select>
+ <label>💠 Chave Pix do salão (sinal, opcional)</label><input id="cfgPix" value="${esc(state.config.pixKey||'')}" placeholder="Deixe vazio = sem sinal">
+ <label>Sinal adiantado % (0 = não pede)</label><input id="cfgPixPct" type="number" value="${Number(state.config.pixSinalPct||0)}">
+ <label>Desconto dos pacotes %</label><input id="cfgPkgPct" type="number" value="${Number(state.config.packagePct??10)}">
+ <label><input type="checkbox" id="cfgPkgOn" ${state.config.packagesOn===false?'':'checked'} style="width:auto"> Mostrar pacotes & promoções</label>
  <button class="btn" style="width:100%" onclick="saveConfig()">Salvar configurações</button>
  <h3>📅 Agenda</h3><div id="admAgenda">${agendaHtml(active)}</div><div id="admTravas">${travasHtml()}</div>
- <h3>💇‍♀️ Serviços e preços</h3>${state.services.map((s,i)=>`<div class="card"><label>Nome</label><input id="svcName${i}" value="${esc(s.name)}"><div class="row"><span style="flex:1"><label>Preço</label><input id="svcPrice${i}" type="number" step="0.01" value="${s.price}"></span><span style="flex:1"><label>Minutos</label><input id="svcDur${i}" type="number" value="${s.dur}"></span></div><label><input type="checkbox" id="svcActive${i}" ${s.active?'checked':''} style="width:auto"> Ativo no site</label></div>`).join('')}
- <button class="btn" style="width:100%" onclick="saveServices()">Salvar serviços</button><button class="btn btn2" style="width:100%;margin-top:8px" onclick="closeModal()">Fechar painel</button>`);
+ <h3>💇‍♀️ Serviços e preços</h3>${state.services.map((s,i)=>`<div class="card"><label>Nome</label><input id="svcName${i}" value="${esc(s.name)}"><label>Categoria</label><input id="svcCat${i}" value="${esc(s.cat||'Cabelo')}"><label>Descrição (Ver detalhes)</label><textarea id="svcDesc${i}">${esc(s.desc||'')}</textarea><div class="row"><span style="flex:1"><label>Preço</label><input id="svcPrice${i}" type="number" step="0.01" value="${s.price}"></span><span style="flex:1"><label>Minutos</label><input id="svcDur${i}" type="number" value="${s.dur}"></span></div><label><input type="checkbox" id="svcActive${i}" ${s.active?'checked':''} style="width:auto"> Ativo no site</label></div>`).join('')}
+ <button class="btn btn2" style="width:100%;margin-bottom:8px" onclick="addService()">➕ Novo serviço</button><button class="btn" style="width:100%" onclick="saveServices()">Salvar serviços</button><button class="btn btn2" style="width:100%;margin-top:8px" onclick="closeModal()">Fechar painel</button>`);
 }
+async function setMode(m){capturarPainel();state.config.mode=m;save();render();adminPanel();try{await gravarNuvem('config',state.config);toast(m==='fechada'?'🔴 Fechada agora — cliente agenda o próximo dia aberto':m==='aberta'?'🟢 Aberta agora — hoje agenda':'🕐 Automático pelos dias marcados')}catch(e){toast('Modo alterado só neste celular 😕 Sem conexão — toque Salvar configurações com internet')}}
 async function toggleDay(d){capturarPainel();let days=state.config.days;
  if(days.includes(d)){if(days.length===1)return toast('Deixe pelo menos um dia aberto');state.config.days=days.filter(x=>x!==d)}
  else state.config.days=[...days,d].sort();
@@ -217,18 +250,23 @@ async function saveConfig(){capturarPainel();state.config.name=(state.config.nam
  if($('cfgCouponOff').checked)state.config.couponHash='';
  else if(novoCupom)state.config.couponHash=await hash(novoCupom.toLowerCase());
  save();render();
- try{await gravarNuvem('config',state.config);toast('Configurações salvas e já valendo em todos os celulares ✅')}
+ try{await gravarNuvem('config',state.config);await gravarNuvem('professionals',state.professionals);toast('Configurações salvas e já valendo em todos os celulares ✅')}
  catch(e){toast('Salvo só neste celular 😕 Sem conexão — toque em Salvar de novo quando a internet voltar')}
  adminPanel()}
-async function saveServices(){state.services.forEach((s,i)=>{s.name=$('svcName'+i).value;s.price=Number($('svcPrice'+i).value);s.dur=Number($('svcDur'+i).value);s.active=$('svcActive'+i).checked});
+function addService(){capturarServicos();state.services.push({id:'s'+Date.now().toString(36),cat:'Cabelo',name:'Novo serviço',desc:'Descreva o que vem no serviço.',price:50,dur:60,icon:'✨',active:true});save();adminPanel();toast('Serviço criado — ajuste nome/preço e toque Salvar serviços')}
+function capturarServicos(){state.services.forEach((s,i)=>{if(!$('svcName'+i))return;s.name=$('svcName'+i).value;s.cat=$('svcCat'+i).value;s.desc=$('svcDesc'+i).value;s.price=Number($('svcPrice'+i).value);s.dur=Number($('svcDur'+i).value);s.active=$('svcActive'+i).checked})}
+async function saveServices(){capturarServicos();
  save();render();
  try{await gravarNuvem('services',state.services);toast('Serviços salvos e já valendo em todos os celulares ✅')}
  catch(e){toast('Salvo só neste celular 😕 Sem conexão — toque em Salvar de novo quando a internet voltar')}
  adminPanel()}
+function clientHistory(phone){let hs=state.bookings.filter(b=>b.phone===phone).sort((a,b)=>(b.day+b.time).localeCompare(a.day+a.time));
+ openModal(`<h2>🧾 Histórico da cliente</h2><p><b>${esc(hs[0]?hs[0].name:'')}</b> • ${esc(phone)}</p><p>${hs.filter(b=>b.status!=='cancelado').length} agendamento(s) • ${money(hs.filter(b=>b.status==='atendida').reduce((a,b)=>a+Number(b.price),0))} recebido</p>`+hs.map(b=>`<div class="card"><b>${esc(b.day)} ${esc(b.time)}</b> — ${esc(b.status)}<br>${esc((b.services||[]).join(', '))} • ${money(b.price)}</div>`).join('')+`<button class="btn" style="width:100%" onclick="adminPanel()">Voltar ao painel</button>`)}
+async function setStatus(id,st){try{await gravarNuvem('agenda/'+id+'/status',st);let b=state.bookings.find(x=>x.id===id);if(b)b.status=st;save();adminPanel();toast(st==='atendida'?'Marcada como atendida ✅':'Marcada como faltou')}catch(e){toast('Sem conexão 😕 Não salvou — tente com internet')}}
 async function cancelBooking(id){if(!window._cancelArm||window._cancelArm!==id){window._cancelArm=id;toast('Toque de novo para cancelar e liberar');return}
  window._cancelArm=null;let b=state.bookings.find(x=>x.id===id);if(!b)return;
  try{await gravarNuvem('agenda/'+id+'/status','cancelado');
-     await gravarNuvem('horarios/'+chaveTrava(b.professional,b.day,b.time),null);
+     for(let ct of slotsCovered(b.time,b.dur,state.config.slotMin||30))await gravarNuvem('horarios/'+chaveTrava(b.professional,b.day,ct),null);
      b.status='cancelado';save();render();adminPanel();toast('Cancelado — horário livre em todos os celulares ✅')}
  catch(e){toast('Não consegui cancelar na nuvem 😕 O horário continua ocupado — tente com internet')}}
 $('professional').onchange=()=>{selTime='';render()};
@@ -237,5 +275,6 @@ $('installBtn').onclick=async()=>{if(deferred){deferred.prompt();await deferred.
 $('installX').onclick=()=>$('installBar').remove();if(matchMedia('(display-mode: standalone)').matches)$('installBar').remove();
 addEventListener('error',()=>{try{let k='leleReload';if(Date.now()-Number(sessionStorage.getItem(k)||0)>600000){sessionStorage.setItem(k,Date.now());location.reload()}}catch(e){}});
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+try{let c=JSON.parse(localStorage.getItem('leleCliente')||'null');if(c){$('clientName').value=c.name||'';$('clientPhone').value=c.phone||''}}catch(e){}
 render();iniciarSync();
 </script></body></html>
