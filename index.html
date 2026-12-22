@@ -43,7 +43,7 @@ body.tema-natal{--acc:#166534}body.tema-natal .hero{background:linear-gradient(1
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script>
-const VERSION='2026-12-22-salao-icone-192';
+const VERSION='2026-12-22-salao-trocar-senha';
 const DEFAULT_SERVICES=[
 {id:'corte',cat:'Cabelo',name:'Corte feminino',desc:'Corte personalizado, lavagem e finalização.',price:70,dur:60,icon:'✂️',active:true},
 {id:'escova',cat:'Cabelo',name:'Escova modelada',desc:'Lavagem, escova e acabamento com brilho.',price:60,dur:50,icon:'💨',active:true},
@@ -192,6 +192,21 @@ async function createAdmin(){
  }catch(e){return toast('Não consegui criar a senha agora 😕 Tente de novo')}
  hashNuvem=h;state.adminHash=h;save();escutarAgenda();adminPanel();
 }
+async function changeAdminPassword(){
+ let atual=$('passAtual').value,nova=$('passNova').value,nova2=$('passNova2').value;
+ if(!atual)return toast('Digite a senha atual');
+ if(nova.length<4)return toast('Nova senha com pelo menos 4 caracteres');
+ if(nova!==nova2)return toast('A nova senha repetida não confere');
+ if(nova===atual)return toast('A nova senha é igual à atual');
+ if(!db||!online)return toast('Sem internet agora 😕 A senha não foi trocada');
+ let hAtual=await hash(atual),hNova=await hash(nova);
+ try{let res=await refLele('adminHash').transaction(atualNuvem=>atualNuvem===hAtual?hNova:undefined);
+  if(!res.committed)return toast('Senha atual incorreta — a senha não foi trocada');
+ }catch(e){return toast('Não consegui trocar a senha agora 😕 Tente de novo')}
+ hashNuvem=hNova;state.adminHash=hNova;save();
+ $('passAtual').value='';$('passNova').value='';$('passNova2').value='';$('trocarSenhaBox').classList.add('hidden');
+ toast('Senha trocada ✅ Use a nova senha da próxima vez');
+}
 async function loginAdmin(){
  let atual=hashNuvem||state.adminHash;
  if(await hash($('admPass').value)!==atual)return toast('Senha incorreta');
@@ -219,6 +234,8 @@ function adminPanel(){
  adminOpen=true;
  let active=state.bookings.filter(b=>b.status!=='cancelado'),rev=active.reduce((a,b)=>a+Number(b.price),0);
  openModal(`<h2>💖 Painel ${esc(state.config.name)}</h2><div class="kpi" id="admKpi">${kpiHtml(active,rev)}</div>
+ <h3>🔐 Senha do salão</h3><button class="btn" style="width:100%" onclick="document.getElementById('trocarSenhaBox').classList.toggle('hidden')">🔐 Trocar senha do salão</button>
+ <div id="trocarSenhaBox" class="hidden"><label>Senha atual</label><input id="passAtual" type="password" autocomplete="current-password" placeholder="Digite a senha atual"><label>Nova senha</label><input id="passNova" type="password" autocomplete="new-password" placeholder="Crie a nova senha"><label>Repita a nova senha</label><input id="passNova2" type="password" autocomplete="new-password" placeholder="Repita a nova senha"><button class="btn" style="width:100%" onclick="changeAdminPassword()">Salvar nova senha</button><p class="muted">A nova senha vale em todos os celulares.</p></div>
  <h3>🟢 Loja / horários</h3><label>Modo da loja</label><div class="row">${[['auto','🕐 Automático'],['aberta','🟢 Aberta agora'],['fechada','🔴 Fechada agora']].map(([v,n])=>`<button class="chip ${state.config.mode===v?'on':''}" onclick="setMode('${v}')">${n}</button>`).join('')}</div><p class="muted">Fechada agora: hoje não agenda, cliente agenda o próximo dia aberto. Aberta agora: hoje agenda mesmo fora dos dias marcados.</p><label>Nome do salão</label><input id="cfgName" value="${esc(state.config.name)}"><label>WhatsApp do salão</label><input id="cfgWhats" value="${esc(state.config.whatsapp)}" placeholder="5561999999999">
  <label>Dias abertos</label><div class="row">${[0,1,2,3,4,5,6].map(d=>`<button class="chip ${state.config.days.includes(d)?'on':''}" onclick="toggleDay(${d})">${dayName(d).slice(0,3)}</button>`).join('')}</div>
  <div class="row"><span style="flex:1"><label>Abre</label><input id="cfgOpen" type="time" value="${state.config.open}"></span><span style="flex:1"><label>Fecha</label><input id="cfgClose" type="time" value="${state.config.close}"></span></div>
