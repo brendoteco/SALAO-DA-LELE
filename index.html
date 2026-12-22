@@ -18,7 +18,7 @@ body.tema-natal{--acc:#166534}body.tema-natal .hero{background:linear-gradient(1
 
 .admNav{position:sticky;top:0;z-index:5;display:flex;gap:8px;overflow-x:auto;padding:10px 2px;background:#fff8f6;border-bottom:2px solid #f0d7df;margin:8px 0}
 .admNav .chip{white-space:nowrap;flex:0 0 auto}
-.admSec>h3{margin-top:6px}.admAjuda{color:#7a5a68;font-size:14px;margin:4px 0 12px}
+.manBox{border:2px solid #25d366;background:#f0fff4;border-radius:18px;padding:14px;margin:10px 0}.manBox h3{margin:4px 0}.manCheck{display:flex;gap:8px;align-items:center;background:#fff;border:2px solid #ecd0da;border-radius:14px;padding:10px;margin:6px 0;font-weight:700}.manCheck input{width:auto;margin:0;transform:scale(1.3)}.manTotal{font-size:20px;font-weight:900;color:#166534;background:#fff;border-radius:14px;padding:12px;margin:10px 0}.admSec>h3{margin-top:6px}.admAjuda{color:#7a5a68;font-size:14px;margin:4px 0 12px}
 .agCard{border-left:6px solid #a63d63}.agTopo{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.agQuando{font-size:18px;font-weight:900;color:#7c2d4e}.agCliente{font-size:20px;font-weight:900;margin:6px 0 2px}.agLinha{margin:3px 0}.agTotal{font-size:20px;font-weight:900;color:#166534}.agStatus{display:inline-block;border-radius:999px;padding:4px 10px;font-weight:900;font-size:13px;background:#fff1f5;color:#7c2d4e}.agStatus.atendida{background:#dcfce7;color:#166534}.agStatus.faltou{background:#fef3c7;color:#92400e}.agStatus.cancelado{background:#fee2e2;color:#991b1b}.btnWhatsCliente{display:block;width:100%;text-align:center;background:#16a34a;color:#fff;border:0;border-radius:999px;padding:14px 16px;font-weight:900;font-size:17px;text-decoration:none;margin:10px 0 8px;box-shadow:0 6px 16px #16a34a44}.btnWhatsCliente:active{transform:scale(.99)}.agDia{margin:18px 0 8px;color:#7c2d4e}
 </style></head><body>
 <div class="install" id="installBar"><span>📲 Instalar o Salão da Lelé no celular</span><span><button id="installBtn">Instalar</button> <button id="installX" aria-label="Fechar">✕</button></span></div>
@@ -50,7 +50,7 @@ body.tema-natal{--acc:#166534}body.tema-natal .hero{background:linear-gradient(1
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script>
-const VERSION='2026-12-22-salao-painel-organizado';
+const VERSION='2026-12-22-salao-agendamento-manual';
 const DEFAULT_SERVICES=[
 {id:'corte',cat:'Cabelo',name:'Corte feminino',desc:'Corte personalizado, lavagem e finalização.',price:70,dur:60,icon:'✂️',active:true,cost:0},
 {id:'escova',cat:'Cabelo',name:'Escova modelada',desc:'Lavagem, escova e acabamento com brilho.',price:60,dur:50,icon:'💨',active:true,cost:0},
@@ -180,7 +180,8 @@ function mensagemWhatsSalao(b,cfg,items){cfg=cfg||{};let d=dataBR(b.day),l=[];
  return l.join('\n')}
 function mensagemLembreteCliente(b,cfg){cfg=cfg||{};let d=dataBR(b.day),l=[];
  l.push('Olá, '+b.name+'! 💖 Aqui é do '+(cfg.name||'Salão da Lelé')+'.');
- l.push('✅ *Confirmando seu horário:*');
+ l.push(b.origem==='manual'?'✅ *Seu horário foi marcado aqui no salão:*':'✅ *Confirmando seu horário:*');
+ if(b.origem==='manual')l.push('Você chamou no WhatsApp e eu já deixei reservado pra você. 💖');
  l.push('━━━━━━━━━━━━━━');
  l.push('🔖 Código da reserva: *'+b.code+'*');
  l.push('💇‍♀️ *Serviço(s):*');
@@ -301,6 +302,7 @@ function agendamentoResumoHtml(b){let d=dataBR(b.day);return`<div class="card ag
  <div class="agLinha">📱 WhatsApp: <b>${esc(b.phone||'não informado')}</b></div>
  <div class="agLinha">💇‍♀️ <b>${esc((b.services||[]).join(', ')||'Serviço não informado')}</b></div>
  <div class="agLinha">👩‍🎨 Profissional: <b>${esc(b.professional||'—')}</b> &nbsp;•&nbsp; 🔖 ${esc(b.code||'sem código')}</div>
+ <div class="agLinha">${b.origem==='manual'?'✍️ <b>Agendamento manual</b> (marcado no painel — cliente do WhatsApp)':'🌐 Agendado pelo site'}</div>
  ${b.notes?`<div class="agLinha">📝 ${esc(b.notes)}</div>`:''}
  <div class="agLinha agTotal">💵 Total: ${money(b.price)}</div>
  ${whatsClienteHtml(b)}
@@ -313,13 +315,13 @@ function agendaFiltrada(){let hoje=iso(new Date()),q=normTxt(agendaBusca);let li
   if(agendaFiltro==='proximos'&&!(b.day>=hoje&&(b.status==='agendado'||!b.status)))return false;
   if(agendaFiltro==='todos'&&b.status==='cancelado')return false;
   if(agendaFiltro==='cancelados'&&b.status!=='cancelado')return false;
-  if(q&&!normTxt([b.name,b.phone,b.code,b.professional,(b.services||[]).join(' ')].join(' ')).includes(q))return false;
+  if(q&&!normTxt([b.name,b.phone,b.code,b.professional,b.origem==='manual'?'manual whatsapp':'site',(b.services||[]).join(' ')].join(' ')).includes(q))return false;
   return true});
  return lista.sort((a,b)=>(a.day+a.time).localeCompare(b.day+b.time))}
 function agendaFiltrosHtml(){let hoje=iso(new Date()),bs=state.bookings||[];let n={hoje:bs.filter(b=>b.day===hoje&&b.status!=='cancelado').length,proximos:bs.filter(b=>b.day>=hoje&&(b.status==='agendado'||!b.status)).length,todos:bs.filter(b=>b.status!=='cancelado').length,cancelados:bs.filter(b=>b.status==='cancelado').length};
  return[['hoje','📅 Hoje'],['proximos','⏭️ Próximos'],['todos','🧾 Todos'],['cancelados','❌ Cancelados']].map(([v,t])=>`<button class="chip ${agendaFiltro===v?'on':''}" onclick="setAgendaFiltro('${v}')">${t} (${n[v]})</button>`).join('')}
 function setAgendaFiltro(v){agendaFiltro=v;atualizarPainelAgenda()}
-function agendaHtml(){let lista=agendaFiltrada();if(!lista.length)return'<p class="muted">Nenhum agendamento aqui. Quando uma cliente agendar pelo site, ela aparece nesta lista com nome, serviço, horário e WhatsApp. 💖</p>';
+function agendaHtml(){let lista=agendaFiltrada();if(!lista.length)return'<p class="muted">Nenhum agendamento aqui. Quando uma cliente agendar pelo site — ou você marcar no botão verde ➕ Agendar manualmente — ela aparece nesta lista com nome, serviço, horário e WhatsApp. 💖</p>';
  let ultimoDia='',h='';for(let b of lista){if(b.day!==ultimoDia){ultimoDia=b.day;let d=dataBR(b.day);h+=`<h4 class="agDia">📅 ${esc(d.semana)}, ${esc(d.data)}</h4>`}h+=agendamentoResumoHtml(b)}return h}
 function atualizarAgendaLista(){let a=$('admAgenda');if(a)a.innerHTML=agendaHtml()}
 function mostrarAbaAdmin(tab){adminTab=tab;document.querySelectorAll('[data-admsec]').forEach(el=>el.classList.toggle('hidden',el.dataset.admsec!==tab));document.querySelectorAll('[data-admtab]').forEach(el=>el.classList.toggle('on',el.dataset.admtab===tab));let sh=$('sheet');if(sh)sh.scrollTop=0}
@@ -335,7 +337,7 @@ async function liberarTrava(pk,day,hm){try{await gravarNuvem('horarios/'+pk+'/'+
 function atualizarPainelAgenda(){let active=state.bookings.filter(b=>b.status!=='cancelado');
  atualizarAgendaLista();let f=$('admFiltros');if(f)f.innerHTML=agendaFiltrosHtml();
  let k=$('admKpi');if(k)k.innerHTML=kpiHtml(active,active.reduce((x,b)=>x+Number(b.price),0));
- let t=$('admTravas');if(t)t.innerHTML=travasHtml()}
+ let t=$('admTravas');if(t)t.innerHTML=travasHtml();if(manualAberto&&$('manSlots'))atualizarManual()}
 function capturarPainel(){if(!$('cfgName'))return;state.config.name=$('cfgName').value;state.config.whatsapp=$('cfgWhats').value;
  state.config.open=$('cfgOpen').value||state.config.open;state.config.close=$('cfgClose').value||state.config.close;
  state.config.couponPct=Number($('cfgCouponPct').value||0);
@@ -348,6 +350,8 @@ function adminPanel(tab){
  openModal(`<h2>💖 Painel ${esc(state.config.name)}</h2><div class="kpi" id="admKpi">${kpiHtml(active,rev)}</div>
  <nav class="admNav">${[['agenda','📅 Agenda'],['config','⚙️ Configurações'],['servicos','💇‍♀️ Serviços'],['adicionais','➕ Adicionais'],['estoque','🧴 Estoque'],['senha','🔐 Senha']].map(([v,t])=>`<button class="chip ${adminTab===v?'on':''}" data-admtab="${v}" onclick="mostrarAbaAdmin('${v}')">${t}</button>`).join('')}</nav>
  <section class="admSec ${adminTab==='agenda'?'':'hidden'}" data-admsec="agenda"><h3>📅 Agenda resumida</h3><p class="admAjuda">Cada agendamento fica aqui com cliente, WhatsApp, serviço, dia, hora e total. Toque no botão verde para falar com a cliente que agendou.</p>
+<button class="btn" style="width:100%;background:#128c4a;font-size:17px;padding:15px" onclick="alternarManual()">➕ Agendar manualmente — cliente chamou no WhatsApp</button>
+<div id="manBox">${manualAberto?manualHtml():''}</div>
  <label>🔎 Buscar cliente, telefone, código ou serviço</label><input id="admBusca" value="${esc(agendaBusca)}" placeholder="Ex.: Maria" oninput="agendaBusca=this.value;atualizarAgendaLista()">
  <div class="row" id="admFiltros" style="margin:10px 0">${agendaFiltrosHtml()}</div>
  <div id="admAgenda">${agendaHtml()}</div><div id="admTravas">${travasHtml()}</div></section>
@@ -375,7 +379,7 @@ function adminPanel(tab){
  <section class="admSec ${adminTab==='servicos'?'':'hidden'}" data-admsec="servicos"><h3>💇‍♀️ Serviços e preços</h3><p class="admAjuda">Nome, preço, minutos, custo do produto e lucro estimado de cada serviço. Toque em <b>Salvar serviços</b> no fim.</p>${state.services.map((s,i)=>`<div class="card"><label>Nome</label><input id="svcName${i}" value="${esc(s.name)}"><label>Categoria</label><input id="svcCat${i}" value="${esc(s.cat||'Cabelo')}"><label>Descrição (Ver detalhes)</label><textarea id="svcDesc${i}">${esc(s.desc||'')}</textarea><div class="row"><span style="flex:1"><label>Preço</label><input id="svcPrice${i}" type="number" step="0.01" value="${s.price}"></span><span style="flex:1"><label>Minutos</label><input id="svcDur${i}" type="number" value="${s.dur}"></span></div><div class="row"><span style="flex:1"><label>🧴 Custo do produto R$</label><input id="svcCost${i}" type="number" step="0.01" value="${Number(s.cost||0)}"></span><span style="flex:1"><label>💰 Lucro estimado</label><input value="${money(lucroServico(s,state.config))}" disabled></span></div><label><input type="checkbox" id="svcActive${i}" ${s.active?'checked':''} style="width:auto"> Ativo no site</label></div>`).join('')}
  <button class="btn btn2" style="width:100%;margin-bottom:8px" onclick="addService()">➕ Novo serviço</button><button class="btn" style="width:100%" onclick="saveServices()">✅ Salvar serviços</button></section><section class="admSec ${adminTab==='adicionais'?'':'hidden'}" data-admsec="adicionais"><h3>➕ Adicionais</h3><p class="admAjuda">Extras que a cliente pode somar ao agendamento, com preço e minutos. Toque em <b>Salvar adicionais</b> no fim.</p>${(state.addons||[]).map((x,i)=>`<div class="card"><label>Nome</label><input id="adName${i}" value="${esc(x.name)}"><div class="row"><span style="flex:1"><label>Preço</label><input id="adPrice${i}" type="number" step="0.01" value="${x.price}"></span><span style="flex:1"><label>Custo produto</label><input id="adCost${i}" type="number" step="0.01" value="${Number(x.cost||0)}"></span><span style="flex:1"><label>Minutos</label><input id="adDur${i}" type="number" value="${x.dur}"></span></div><label><input type="checkbox" id="adActive${i}" ${x.active?'checked':''} style="width:auto"> Ativo</label></div>`).join('')}<button class="btn btn2" style="width:100%;margin-bottom:8px" onclick="addAddon()">➕ Novo adicional</button><button class="btn" style="width:100%" onclick="saveAddons()">✅ Salvar adicionais</button></section>
  <section class="admSec ${adminTab==='estoque'?'':'hidden'}" data-admsec="estoque"><h3>🧴 Produtos / estoque</h3><p class="admAjuda">Quantidade, aviso de estoque baixo, custo e preço de venda.</p>${(state.products||[]).map((x,i)=>`<div class="card"><label>Produto</label><input id="prName${i}" value="${esc(x.name)}"><div class="row"><span style="flex:1"><label>Estoque</label><input id="prQty${i}" type="number" value="${Number(x.qty||0)}"></span><span style="flex:1"><label>Avisar abaixo de</label><input id="prMin${i}" type="number" value="${Number(x.min||0)}"></span><span style="flex:1"><label>Custo un. R$</label><input id="prCost${i}" type="number" step="0.01" value="${Number(x.cost||0)}"></span><span style="flex:1"><label>Venda R$</label><input id="prPrice${i}" type="number" step="0.01" value="${Number(x.price||0)}"></span></div>${Number(x.qty||0)<=Number(x.min||0)?'<p style="color:#b00"><b>⚠️ Estoque baixo</b></p>':''}</div>`).join('')||'<p class="muted">Nenhum produto cadastrado.</p>'}<button class="btn btn2" style="width:100%;margin-bottom:8px" onclick="addProduct()">➕ Novo produto</button><button class="btn" style="width:100%" onclick="saveProducts()">✅ Salvar produtos / estoque</button></section>
- <button class="btn btn2" style="width:100%;margin-top:8px" onclick="closeModal()">Fechar painel</button>`);restaurarPainel(snap);
+ <button class="btn btn2" style="width:100%;margin-top:8px" onclick="closeModal()">Fechar painel</button>`);restaurarPainel(snap);if(manualAberto&&$('manSlots'))atualizarManual();
 }
 async function setMode(m){capturarPainel();state.config.mode=m;save();render();adminPanel('config');try{await gravarNuvem('config',state.config);toast(m==='fechada'?'🔴 Fechada agora — cliente agenda o próximo dia aberto':m==='aberta'?'🟢 Aberta agora — hoje agenda':'🕐 Automático pelos dias marcados')}catch(e){toast('Modo alterado só neste celular 😕 Sem conexão — toque Salvar configurações com internet')}}
 async function toggleDay(d){capturarPainel();let days=state.config.days;
@@ -404,6 +408,112 @@ async function saveAddons(){capturarAddons();save();render();try{await gravarNuv
 function capturarProdutos(){(state.products||[]).forEach((x,i)=>{if(!$('prName'+i))return;x.name=$('prName'+i).value;x.qty=Number($('prQty'+i).value);x.min=Number($('prMin'+i).value);x.cost=Number($('prCost'+i).value);x.price=Number($('prPrice'+i).value)})}
 function addProduct(){capturarProdutos();state.products.push({id:'pr'+Date.now().toString(36),name:'Novo produto',qty:0,min:2,cost:0,price:0});save();adminPanel('estoque')}
 async function saveProducts(){capturarProdutos();save();try{await gravarNuvem('products',state.products);toast('Produtos/estoque salvos ✅')}catch(e){toast('Salvo só neste celular 😕 Sem conexão')}adminPanel('estoque')}
+
+
+/* ===== Agendamento manual (cliente chamou no WhatsApp) =====
+   Mesmo caminho do site: trava 🔒 na nuvem por transação em
+   salaoLele/horarios (todos os horários cobertos) + grava em
+   salaoLele/agenda. Horário ocupado não marca duas vezes. */
+let manualAberto=false,manualTime='',manualSalvando=false;
+function calcularManual(servicos,adicionais,precoManual){
+ let itens=[...(servicos||[]),...(adicionais||[])];
+ let sub=itens.reduce((a,x)=>a+Number(x.price||0),0);
+ let pm=Number(String(precoManual??'').replace(',','.'));
+ let preco=(precoManual!==''&&precoManual!=null&&isFinite(pm)&&pm>=0)?pm:sub;
+ return{price:preco,subtotal:sub,discount:Math.max(0,sub-preco),
+  dur:itens.reduce((a,x)=>a+Number(x.dur||0),0),
+  cost:itens.reduce((a,x)=>a+Number(x.cost||0),0),
+  services:[...(servicos||[]).map(x=>x.name),...(adicionais||[]).map(x=>'+ '+x.name)]}}
+function validarManual(d){
+ if(!String(d.name||'').trim())return'Digite o nome da cliente 👤';
+ if(String(d.phone||'').replace(/\D/g,'').length<10)return'Digite o WhatsApp da cliente com DDD 📱';
+ if(!d.servicos||!d.servicos.length)return'Marque pelo menos um serviço 💇‍♀️';
+ if(!d.day)return'Escolha o dia 📅';
+ if(!d.time)return'Escolha um horário livre 🕐';
+ if(!d.professional)return'Escolha a profissional 👩‍🎨';
+ return''}
+function manualSelecionados(){
+ let servicos=state.services.filter(x=>{let el=$('manSvc_'+x.id);return el&&el.checked});
+ let adicionais=(state.addons||[]).filter(x=>{let el=$('manAd_'+x.id);return el&&el.checked});
+ return{servicos,adicionais}}
+function manualHtml(){
+ let hoje=iso(new Date());
+ return `<div class="manBox"><h3>✍️ Agendamento manual</h3>
+ <p class="admAjuda">Cliente chamou no WhatsApp e não conseguiu agendar? Preencha aqui: o horário fica travado 🔒 na hora, igual ao site, e aparece na agenda abaixo.</p>
+ <label>👤 Nome da cliente</label><input id="manName" placeholder="Ex.: Maria" autocomplete="off">
+ <label>📱 WhatsApp da cliente (com DDD)</label><input id="manPhone" inputmode="tel" placeholder="(61) 99999-9999" autocomplete="off">
+ <label>👩‍🎨 Profissional</label><select id="manProf" onchange="manualTime='';atualizarManual()">${state.professionals.map(p=>`<option>${esc(p)}</option>`).join('')}</select>
+ <label>💇‍♀️ Serviço(s) — marque um ou mais</label>
+ ${state.services.filter(x=>x.active).map(x=>`<label class="manCheck"><input type="checkbox" id="manSvc_${x.id}" onchange="atualizarManual()"><span>${x.icon||'✨'} ${esc(x.name)} — <b>${money(x.price)}</b> • ${x.dur} min</span></label>`).join('')||'<p class="muted">Nenhum serviço ativo — ative em 💇‍♀️ Serviços.</p>'}
+ ${(state.addons||[]).filter(x=>x.active).length?'<label>➕ Adicionais (opcional)</label>'+(state.addons||[]).filter(x=>x.active).map(x=>`<label class="manCheck"><input type="checkbox" id="manAd_${x.id}" onchange="atualizarManual()"><span>${x.icon||'✨'} ${esc(x.name)} — <b>+${money(x.price)}</b> • ${x.dur} min</span></label>`).join(''):''}
+ <label>📅 Dia</label><input id="manDay" type="date" value="${hoje}" onchange="manualTime='';atualizarManual()">
+ <label>🕐 Horário livre (🔒 = ocupado)</label><div class="row" id="manSlots"></div>
+ <div class="manTotal" id="manTotal">Marque o serviço para ver o total.</div>
+ <label>💵 Preço combinado diferente? (opcional — vazio = soma dos serviços)</label><input id="manPreco" inputmode="decimal" placeholder="Ex.: 80,00" oninput="atualizarManual()">
+ <label>📝 Observações (opcional)</label><textarea id="manNotes" placeholder="Ex.: pediu pelo WhatsApp, cabelo longo..."></textarea>
+ <button class="btn" id="manSalvar" style="width:100%;background:#128c4a;font-size:17px;padding:15px" onclick="salvarManual()">✅ Marcar agendamento manual</button>
+ <button class="btn btn2" style="width:100%;margin-top:8px" onclick="alternarManual()">Fechar sem marcar</button></div>`}
+function alternarManual(){
+ manualAberto=!manualAberto;
+ let box=$('manBox');if(!box)return;
+ box.innerHTML=manualAberto?manualHtml():'';
+ if(manualAberto){atualizarManual();let n=$('manName');if(n)n.focus()}}
+function escolherHoraManual(t){manualTime=t;atualizarManual()}
+function atualizarManual(){
+ if(!$('manSlots'))return;
+ let sel=manualSelecionados();
+ let calc=calcularManual(sel.servicos,sel.adicionais,$('manPreco')?$('manPreco').value:'');
+ let day=$('manDay')?$('manDay').value:'';
+ let prof=$('manProf')?$('manProf').value:state.professionals[0];
+ let durSel=calc.dur||Number(state.config.slotMin||30);
+ if(manualTime&&day&&slotsCovered(manualTime,durSel,state.config.slotMin||30).some(x=>occupied(day,x,prof)))manualTime='';
+ $('manSlots').innerHTML=day?slotsFor(day).map(t=>{
+   let lock=slotsCovered(t,durSel,state.config.slotMin||30).some(x=>occupied(day,x,prof));
+   return `<button class="chip slot ${manualTime===t?'on':''} ${lock?'lock':''}" ${lock?'disabled':''} onclick="escolherHoraManual('${t}')">${lock?'🔒 ':''}${t}</button>`}).join(''):'<span class="muted">Escolha o dia primeiro.</span>';
+ let d=day?dataBR(day):null;
+ $('manTotal').innerHTML=sel.servicos.length
+  ?`🧾 ${esc(calc.services.join(', '))}<br>⏱️ ${calc.dur} min${d?` • 📅 ${esc(d.semana)}, ${esc(d.data)}`:''}${manualTime?` • 🕐 ${manualTime} às ${horaFim(manualTime,calc.dur)}`:''}<br>💵 Total: ${money(calc.price)}${calc.discount>0?` <span class="muted">(de ${money(calc.subtotal)})</span>`:''}`
+  :'Marque o serviço para ver o total.'}
+async function salvarManual(){
+ if(manualSalvando)return;
+ let sel=manualSelecionados();
+ let dados={name:$('manName').value.trim(),phone:$('manPhone').value.trim(),
+  professional:$('manProf').value,day:$('manDay').value,time:manualTime,servicos:sel.servicos};
+ let erro=validarManual(dados);if(erro)return toast(erro);
+ if(!db||!online)return toast('Sem internet agora 😕 O agendamento manual NÃO foi marcado — tente com conexão');
+ let calc=calcularManual(sel.servicos,sel.adicionais,$('manPreco').value);
+ let cobertos=slotsCovered(dados.time,calc.dur,state.config.slotMin||30);
+ if(cobertos.some(x=>occupied(dados.day,x,dados.professional))){manualTime='';atualizarManual();return toast('Esse horário já está ocupado 🔒 Escolha outro')}
+ manualSalvando=true;
+ let btn=$('manSalvar');if(btn){btn.disabled=true;btn.textContent='⏳ Marcando e travando o horário…'}
+ let code='LELE-'+Math.random().toString(36).slice(2,8).toUpperCase();
+ let id='b'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+ let b={id,code,name:dados.name,phone:dados.phone,professional:dados.professional,day:dados.day,time:dados.time,
+  services:calc.services,cost:calc.cost,price:calc.price,discount:calc.discount,dur:calc.dur,
+  notes:$('manNotes').value.trim(),status:'agendado',origem:'manual',created:new Date().toISOString()};
+ let travados=[];
+ try{
+  for(let ct of cobertos){
+   let r=await refLele('horarios/'+chaveTrava(dados.professional,dados.day,ct)).transaction(atual=>tentarTrava(atual,Date.now()));
+   if(!r.committed)throw new Error('ocupado');
+   travados.push(ct)}
+  await refLele('agenda/'+id).set(b);
+ }catch(e){
+  for(let x of travados)await refLele('horarios/'+chaveTrava(dados.professional,dados.day,x)).remove().catch(()=>{});
+  manualSalvando=false;
+  if(btn){btn.disabled=false;btn.textContent='✅ Marcar agendamento manual'}
+  if(e&&e.message==='ocupado'){manualTime='';atualizarManual();return toast('Esse horário acabou de ficar ocupado 🔒 Escolha outro')}
+  return toast('Não consegui marcar agora 😕 Nada foi confirmado — confira a internet e tente de novo')}
+ manualSalvando=false;manualAberto=false;manualTime='';
+ state.bookings=[...state.bookings.filter(x=>x.id!==id),b];save();render();
+ let d=dataBR(b.day);
+ openModal(`<h2>✅ Agendamento manual marcado!</h2>
+ <p><b>${esc(b.code)}</b> • ✍️ manual (WhatsApp)</p>
+ <p>👤 ${esc(b.name)}<br>💇‍♀️ ${esc(b.services.join(', '))}<br>📅 ${esc(d.semana)}, ${esc(d.data)} às ${esc(b.time)} com ${esc(b.professional)}<br>💵 Total: <b>${money(b.price)}</b></p>
+ <p class="muted">O horário já está travado 🔒 para ninguém marcar por cima. Envie a confirmação para a cliente 👇</p>
+ <p>📱 Enviar para: <b>${esc(b.phone)}</b></p>${whatsClienteHtml(b,'Enviar confirmação no WhatsApp da cliente')}
+ <button class="btn" style="width:100%;margin-top:8px" onclick="adminPanel('agenda')">⬅️ Voltar para a agenda</button>`);
+ toast('Agendamento manual marcado ✅')}
 
 function clientHistory(phone){painelSnapshot=snapshotPainel();let hs=state.bookings.filter(b=>b.phone===phone).sort((a,b)=>(b.day+b.time).localeCompare(a.day+a.time));let nome=hs[0]?hs[0].name:'Cliente';
  openModal(`<h2>🧾 Histórico da cliente</h2><div class="card"><div class="agCliente">👤 ${esc(nome)}</div><div class="agLinha">📱 WhatsApp: <b>${esc(phone||'não informado')}</b></div><div class="agLinha">${hs.filter(b=>b.status!=='cancelado').length} agendamento(s) • ${money(hs.filter(b=>b.status==='atendida').reduce((a,b)=>a+Number(b.price),0))} recebido (atendidas)</div>${hs[0]?whatsClienteHtml(hs[0]):''}</div>`
