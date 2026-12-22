@@ -1,0 +1,133 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Salão da Lelé — Beleza & Cabelo</title><meta name="description" content="Agende cabelo, unhas e estética no Salão da Lelé.">
+<link rel="icon" type="image/png" href="icon.png"><link rel="apple-touch-icon" href="icon.png"><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#7c2d4e">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial;background:#fff8f6;color:#33202a}button,input,select,textarea{font:inherit}button{cursor:pointer}
+.top{position:sticky;top:0;z-index:20;background:#fff;border-bottom:1px solid #f3d7e0;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px}.brand{font-weight:900;color:#7c2d4e;font-size:20px}.brand small{display:block;font-size:11px;color:#9a6b7d;letter-spacing:2px}
+.install{display:flex;justify-content:space-between;gap:8px;align-items:center;background:#fff1f5;color:#7c2d4e;padding:7px 12px;font-size:13px}.install button{border:0;border-radius:999px;padding:6px 12px;background:#7c2d4e;color:#fff;font-weight:800}
+.hero{background:linear-gradient(135deg,#4a1530,#a63d63 55%,#e8a2b8);color:#fff;padding:34px 18px;text-align:center}.hero h1{font-family:Georgia,serif;font-size:42px;margin:4px 0}.hero p{opacity:.92}.badge{display:inline-block;background:#ffffff2b;border:1px solid #ffffff66;padding:6px 12px;border-radius:999px;font-size:13px}
+.wrap{max-width:980px;margin:auto;padding:16px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}.card{background:#fff;border:1px solid #f0d6df;border-radius:20px;padding:16px;box-shadow:0 8px 24px #7c2d4e14}.card h3{margin:6px 0}.price{font-size:24px;font-weight:900;color:#7c2d4e}.muted{color:#856474;font-size:14px}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.sp{justify-content:space-between}
+.btn{border:0;border-radius:14px;padding:12px 16px;background:#7c2d4e;color:#fff;font-weight:900}.btn2{background:#fff;color:#7c2d4e;border:2px solid #e8b7c8}.btnGold{background:linear-gradient(135deg,#c99700,#f2cf5a);color:#3d2a00}.btn:disabled{opacity:.45}
+.chip{border:2px solid #e8b7c8;background:#fff;border-radius:999px;padding:9px 14px;font-weight:800;color:#7c2d4e}.chip.on{background:#7c2d4e;color:#fff}.slot{min-width:82px}.slot.lock{opacity:.45;text-decoration:line-through}
+input,select,textarea{width:100%;padding:13px;border:2px solid #ecd0da;border-radius:14px;background:#fff;margin:5px 0 12px}label{font-weight:800;font-size:14px}
+.modal{position:fixed;inset:0;background:#2b0f1ccc;z-index:50;display:none;align-items:flex-end;justify-content:center}.modal.open{display:flex}.sheet{background:#fff;width:min(680px,100%);max-height:92vh;overflow:auto;border-radius:24px 24px 0 0;padding:20px}
+.tabs{display:flex;gap:8px;overflow:auto;padding:8px 0}.hidden{display:none!important}.totalbar{position:sticky;bottom:10px;background:#33202a;color:#fff;border-radius:18px;padding:14px;display:flex;justify-content:space-between;align-items:center;gap:10px;box-shadow:0 12px 30px #0004}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.kpi div{background:#fff1f5;border-radius:16px;padding:14px}.kpi b{font-size:24px;color:#7c2d4e}
+footer{text-align:center;color:#856474;padding:28px}.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:86px;background:#33202a;color:#fff;padding:12px 18px;border-radius:999px;z-index:99;display:none}
+@media(max-width:560px){.hero h1{font-size:34px}.totalbar{align-items:stretch;flex-direction:column}}
+</style></head><body>
+<div class="install" id="installBar"><span>📲 Instalar o Salão da Lelé no celular</span><span><button id="installBtn">Instalar</button> <button id="installX" aria-label="Fechar">✕</button></span></div>
+<header class="top"><div class="brand"><span id="salonNameTop">Salão da Lelé</span><small>BELEZA • CABELO • AUTOESTIMA</small></div><div class="row"><button class="chip" onclick="openAdmin()">Sou do salão</button><button class="btn" onclick="scrollToId('agendar')">Agendar</button></div></header>
+<section class="hero"><span class="badge">✨ Atendimento com hora marcada</span><h1 id="salonNameHero">Salão da Lelé</h1><p>Cabelo, unhas e estética com carinho, técnica e aquele cuidado que você merece.</p><div class="row" style="justify-content:center"><button class="btn btnGold" onclick="quickBook()">⚡ Agendar em 1 toque</button><button class="btn btn2" onclick="scrollToId('servicos')">Ver serviços</button></div><p id="openInfo" class="badge"></p></section>
+<main class="wrap">
+<section id="servicos"><h2>💇‍♀️ Serviços</h2><div class="tabs" id="cats"></div><div class="grid" id="services"></div></section>
+<section class="card" style="margin-top:18px"><h2>🎁 Pacotes & promoções</h2><p class="muted">Escolha um pacote pronto ou use seu cupom no agendamento. O código do cupom nunca aparece no site.</p><div class="grid" id="packages"></div></section>
+<section id="agendar" class="card" style="margin-top:18px"><h2>📅 Agendar horário</h2>
+<div id="chosen" class="muted">Nenhum serviço escolhido ainda.</div>
+<label>Profissional</label><select id="professional"></select>
+<label>Dia</label><div class="tabs" id="days"></div>
+<label>Horário</label><div class="row" id="slots"></div>
+<label>Seu nome</label><input id="clientName" autocomplete="name" placeholder="Como podemos te chamar?">
+<label>Seu WhatsApp</label><input id="clientPhone" inputmode="tel" autocomplete="tel" placeholder="(61) 99999-9999">
+<label>Cupom (se tiver)</label><input id="coupon" placeholder="Digite o cupom">
+<label>Observações</label><textarea id="notes" placeholder="Ex.: cabelo longo, alergia a algum produto..."></textarea>
+<button class="btn" style="width:100%" onclick="confirmBooking()">Confirmar agendamento</button>
+<p class="muted">Horário ocupado aparece 🔒 e não pode ser escolhido por outra pessoa.</p></section>
+<section class="card" style="margin-top:18px"><h2>⭐ Como funciona</h2><div class="grid"><div>1️⃣ Escolha o serviço</div><div>2️⃣ Escolha dia e hora livres</div><div>3️⃣ Confirme e receba seu código</div></div></section>
+</main>
+<div class="wrap"><div class="totalbar"><span id="totalText">Total: R$ 0,00 • 0 min</span><button class="btn btnGold" onclick="scrollToId('agendar')">Continuar agendamento</button></div></div>
+<footer>Salão da Lelé • Feito com carinho 💖<br><span id="footerHours"></span></footer>
+<div class="modal" id="modal"><div class="sheet" id="sheet"></div></div><div class="toast" id="toast"></div>
+<script>
+const VERSION='2026-12-22-salao-lele-v1';
+const DEFAULT_SERVICES=[
+{id:'corte',cat:'Cabelo',name:'Corte feminino',desc:'Corte personalizado, lavagem e finalização.',price:70,dur:60,icon:'✂️',active:true},
+{id:'escova',cat:'Cabelo',name:'Escova modelada',desc:'Lavagem, escova e acabamento com brilho.',price:60,dur:50,icon:'💨',active:true},
+{id:'coloracao',cat:'Cabelo',name:'Coloração completa',desc:'Cor uniforme com avaliação dos fios antes.',price:180,dur:120,icon:'🎨',active:true},
+{id:'luzes',cat:'Cabelo',name:'Luzes / mechas',desc:'Iluminação personalizada e tonalização.',price:280,dur:180,icon:'✨',active:true},
+{id:'hidratacao',cat:'Cabelo',name:'Hidratação profunda',desc:'Tratamento para maciez, força e brilho.',price:90,dur:60,icon:'💧',active:true},
+{id:'progressiva',cat:'Cabelo',name:'Progressiva',desc:'Alinhamento e redução de volume.',price:220,dur:150,icon:'🌸',active:true},
+{id:'manicure',cat:'Unhas',name:'Manicure',desc:'Cutícula, lixamento e esmaltação.',price:35,dur:45,icon:'💅',active:true},
+{id:'pedicure',cat:'Unhas',name:'Pedicure',desc:'Cuidado completo dos pés e esmaltação.',price:40,dur:50,icon:'🦶',active:true},
+{id:'sobrancelha',cat:'Estética',name:'Design de sobrancelha',desc:'Desenho conforme o formato do rosto.',price:40,dur:30,icon:'🌿',active:true},
+{id:'maquiagem',cat:'Estética',name:'Maquiagem social',desc:'Maquiagem para festa, foto e eventos.',price:120,dur:60,icon:'💄',active:true}];
+const DEFAULT_STATE={config:{name:'Salão da Lelé',whatsapp:'',days:[2,3,4,5,6],open:'09:00',close:'18:00',slot:30,coupon:'',couponPct:10,mode:'auto'},services:DEFAULT_SERVICES,professionals:['Lelé','Equipe'],bookings:[],adminHash:''};
+let state=load(),cat='Todos',chosen=new Set(),selDay='',selTime='';
+function load(){try{let s=JSON.parse(localStorage.getItem('salaoLele')||'null');if(s&&s.services)return Object.assign(structuredClone(DEFAULT_STATE),s)}catch(e){}return structuredClone(DEFAULT_STATE)}
+function save(){localStorage.setItem('salaoLele',JSON.stringify(state))}
+const $=id=>document.getElementById(id),money=v=>'R$ '+Number(v||0).toFixed(2).replace('.',',');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(m){$('toast').textContent=m;$('toast').style.display='block';setTimeout(()=>$('toast').style.display='none',3200)}
+function scrollToId(id){$(id).scrollIntoView({behavior:'smooth'})}
+function dayName(d){return['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'][d]}
+function isOpenDay(date){return state.config.days.includes(date.getDay())}
+function nextDays(n=14){let out=[],d=new Date();d.setHours(0,0,0,0);while(out.length<n){if(isOpenDay(d))out.push(new Date(d));d.setDate(d.getDate()+1)}return out}
+function iso(d){return d.toISOString().slice(0,10)}
+function slotsFor(day){let[oH,oM]=state.config.open.split(':').map(Number),[cH,cM]=state.config.close.split(':').map(Number),out=[];for(let m=oH*60+oM;m<cH*60+cM;m+=Number(state.config.slot||30))out.push(String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'));return out}
+function occupied(day,time,prof){return state.bookings.some(b=>b.status!=='cancelado'&&b.day===day&&b.time===time&&b.professional===prof)}
+function total(){let s=state.services.filter(x=>chosen.has(x.id));return{price:s.reduce((a,x)=>a+Number(x.price),0),dur:s.reduce((a,x)=>a+Number(x.dur),0),items:s}}
+function render(){
+ $('salonNameTop').textContent=state.config.name;$('salonNameHero').textContent=state.config.name;
+ let days=state.config.days.map(dayName).join(', ');$('openInfo').textContent='🕘 '+days+' • '+state.config.open+' às '+state.config.close;$('footerHours').textContent=days+' • '+state.config.open+' às '+state.config.close;
+ let cats=['Todos',...new Set(state.services.filter(s=>s.active).map(s=>s.cat))];
+ $('cats').innerHTML=cats.map(c=>`<button class="chip ${c===cat?'on':''}" onclick="cat='${esc(c)}';render()">${esc(c)}</button>`).join('');
+ $('services').innerHTML=state.services.filter(s=>s.active&&(cat==='Todos'||s.cat===cat)).map(s=>`<article class="card"><div style="font-size:34px">${s.icon||'✨'}</div><h3>${esc(s.name)}</h3><p class="muted">${esc(s.desc)}</p><p class="price">${money(s.price)}</p><p class="muted">⏱️ ${s.dur} min</p><div class="row"><button class="btn ${chosen.has(s.id)?'btnGold':''}" onclick="toggleService('${s.id}')">${chosen.has(s.id)?'✓ Escolhido':'Adicionar'}</button><button class="btn btn2" onclick="details('${s.id}')">Ver detalhes</button></div></article>`).join('')||'<p>Nenhum serviço ativo.</p>';
+ $('packages').innerHTML=[['Dia de Princesa',['corte','hidratacao','manicure']],['Cabelo Renovado',['corte','escova']],['Mãos & Pés',['manicure','pedicure']]].map(([n,ids])=>{let items=state.services.filter(s=>ids.includes(s.id)&&s.active),p=items.reduce((a,x)=>a+Number(x.price),0)*.9;return`<div class="card"><h3>🎁 ${n}</h3><p class="muted">${items.map(x=>esc(x.name)).join(' + ')}</p><p class="price">${money(p)}</p><button class="btn" onclick="choosePackage('${ids.join(',')}')">Quero esse pacote</button></div>`}).join('');
+ $('professional').innerHTML=state.professionals.map(p=>`<option>${esc(p)}</option>`).join('');
+ let nd=nextDays();if(!selDay||!nd.some(d=>iso(d)===selDay))selDay=iso(nd[0]);
+ $('days').innerHTML=nd.map(d=>`<button class="chip ${iso(d)===selDay?'on':''}" onclick="selDay='${iso(d)}';selTime='';render()">${dayName(d.getDay()).slice(0,3)} ${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}</button>`).join('');
+ let prof=$('professional').value||state.professionals[0];
+ $('slots').innerHTML=slotsFor(selDay).map(t=>{let lock=occupied(selDay,t,prof);return`<button class="chip slot ${selTime===t?'on':''} ${lock?'lock':''}" ${lock?'disabled':''} onclick="selTime='${t}';render()">${lock?'🔒 ':''}${t}</button>`}).join('');
+ let t=total();$('chosen').innerHTML=t.items.length?t.items.map(x=>'✓ '+esc(x.name)).join('<br>'):'Nenhum serviço escolhido ainda.';
+ $('totalText').textContent='Total: '+money(t.price)+' • '+t.dur+' min';
+}
+function toggleService(id){chosen.has(id)?chosen.delete(id):chosen.add(id);render()}
+function choosePackage(ids){chosen=new Set(ids.split(',').filter(id=>state.services.some(s=>s.id===id&&s.active)));render();scrollToId('agendar');toast('Pacote escolhido 💖')}
+function quickBook(){let s=state.services.find(x=>x.id==='escova'&&x.active)||state.services.find(x=>x.active);if(s)chosen=new Set([s.id]);render();scrollToId('agendar')}
+function details(id){let s=state.services.find(x=>x.id===id);openModal(`<h2>${s.icon||'✨'} ${esc(s.name)}</h2><p>${esc(s.desc)}</p><p class="price">${money(s.price)}</p><p>⏱️ Duração aproximada: ${s.dur} minutos</p><button class="btn" style="width:100%" onclick="chosen.add('${s.id}');closeModal();render();scrollToId('agendar')">Adicionar e agendar</button><button class="btn btn2" style="width:100%;margin-top:8px" onclick="closeModal()">Voltar</button>`)}
+function openModal(h){$('sheet').innerHTML=h;$('modal').classList.add('open');history.pushState({m:1},'')}
+function closeModal(){$('modal').classList.remove('open')}
+$('modal').onclick=e=>{if(e.target.id==='modal')closeModal()};addEventListener('popstate',closeModal);
+function confirmBooking(){
+ let t=total(),name=$('clientName').value.trim(),phone=$('clientPhone').value.trim(),prof=$('professional').value;
+ if(!t.items.length)return toast('Escolha um serviço primeiro 💇‍♀️');if(!selDay||!selTime)return toast('Escolha dia e horário livre 📅');if(!name||phone.replace(/\D/g,'').length<10)return toast('Preencha nome e WhatsApp');
+ if(occupied(selDay,selTime,prof)){selTime='';render();return toast('Esse horário acabou de ficar ocupado 🔒 Escolha outro')}
+ let discount=0,coupon=$('coupon').value.trim();if(state.config.coupon&&coupon.toLowerCase()===state.config.coupon.toLowerCase())discount=t.price*Number(state.config.couponPct||0)/100;
+ let code='LELE-'+Math.random().toString(36).slice(2,8).toUpperCase();
+ let b={id:Date.now(),code,name,phone,professional:prof,day:selDay,time:selTime,services:t.items.map(x=>x.name),price:t.price-discount,discount,dur:t.dur,notes:$('notes').value.trim(),status:'agendado',created:new Date().toISOString()};
+ state.bookings.push(b);save();render();
+ let msg=`Olá, ${state.config.name}! Agendei pelo site 💖\nCódigo: ${code}\nNome: ${name}\nServiço: ${b.services.join(', ')}\nProfissional: ${prof}\nDia: ${selDay} às ${selTime}\nTotal: ${money(b.price)}`;
+ let wa=state.config.whatsapp?`https://wa.me/${state.config.whatsapp.replace(/\D/g,'')}?text=${encodeURIComponent(msg)}`:`https://wa.me/?text=${encodeURIComponent(msg)}`;
+ openModal(`<h2>✅ Horário reservado!</h2><p><b>${esc(code)}</b></p><p>${esc(b.services.join(', '))}<br>${esc(selDay)} às ${esc(selTime)} com ${esc(prof)}</p><p class="price">${money(b.price)}</p><a href="${wa}" target="_blank"><button class="btn" style="width:100%">💬 Enviar confirmação no WhatsApp</button></a><button class="btn btn2" style="width:100%;margin-top:8px" onclick="closeModal()">Fechar</button>`);
+}
+async function hash(t){let b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+async function openAdmin(){
+ if(!state.adminHash){openModal(`<h2>🔐 Criar senha do salão</h2><p class="muted">Quem criar primeiro fica com o painel. Crie a sua antes de divulgar o link.</p><input id="admPass" type="password" placeholder="Crie uma senha"><button class="btn" style="width:100%" onclick="createAdmin()">Criar e entrar</button>`);return}
+ openModal(`<h2>🔐 Painel do salão</h2><input id="admPass" type="password" placeholder="Senha"><button class="btn" style="width:100%" onclick="loginAdmin()">Entrar</button>`);
+}
+async function createAdmin(){let p=$('admPass').value;if(p.length<4)return toast('Senha com pelo menos 4 caracteres');state.adminHash=await hash(p);save();adminPanel()}
+async function loginAdmin(){if(await hash($('admPass').value)!==state.adminHash)return toast('Senha incorreta');adminPanel()}
+function adminPanel(){
+ let active=state.bookings.filter(b=>b.status!=='cancelado'),rev=active.reduce((a,b)=>a+Number(b.price),0);
+ openModal(`<h2>💖 Painel ${esc(state.config.name)}</h2><div class="kpi"><div>Agendamentos<br><b>${active.length}</b></div><div>Total agendado<br><b>${money(rev)}</b></div><div>Clientes<br><b>${new Set(active.map(b=>b.phone)).size}</b></div></div>
+ <h3>🟢 Loja / horários</h3><label>Nome do salão</label><input id="cfgName" value="${esc(state.config.name)}"><label>WhatsApp do salão</label><input id="cfgWhats" value="${esc(state.config.whatsapp)}" placeholder="5561999999999">
+ <label>Dias abertos</label><div class="row">${[0,1,2,3,4,5,6].map(d=>`<button class="chip ${state.config.days.includes(d)?'on':''}" onclick="toggleDay(${d})">${dayName(d).slice(0,3)}</button>`).join('')}</div>
+ <div class="row"><span style="flex:1"><label>Abre</label><input id="cfgOpen" type="time" value="${state.config.open}"></span><span style="flex:1"><label>Fecha</label><input id="cfgClose" type="time" value="${state.config.close}"></span></div>
+ <label>Cupom secreto</label><input id="cfgCoupon" value="${esc(state.config.coupon)}"><label>Desconto do cupom %</label><input id="cfgCouponPct" type="number" value="${state.config.couponPct}">
+ <button class="btn" style="width:100%" onclick="saveConfig()">Salvar configurações</button>
+ <h3>📅 Agenda</h3>${active.sort((a,b)=>(a.day+a.time).localeCompare(b.day+b.time)).map(b=>`<div class="card"><b>${esc(b.day)} ${esc(b.time)}</b> • ${esc(b.name)}<br>${esc(b.services.join(', '))} com ${esc(b.professional)}<br>${money(b.price)} • ${esc(b.code)}<div class="row"><a target="_blank" href="https://wa.me/${b.phone.replace(/\D/g,'')}"><button class="btn btn2">💬 WhatsApp</button></a><button class="btn btn2" onclick="cancelBooking(${b.id})">Cancelar / liberar horário</button></div></div>`).join('')||'<p>Nenhum agendamento.</p>'}
+ <h3>💇‍♀️ Serviços e preços</h3>${state.services.map((s,i)=>`<div class="card"><label>Nome</label><input id="svcName${i}" value="${esc(s.name)}"><div class="row"><span style="flex:1"><label>Preço</label><input id="svcPrice${i}" type="number" step="0.01" value="${s.price}"></span><span style="flex:1"><label>Minutos</label><input id="svcDur${i}" type="number" value="${s.dur}"></span></div><label><input type="checkbox" id="svcActive${i}" ${s.active?'checked':''} style="width:auto"> Ativo no site</label></div>`).join('')}
+ <button class="btn" style="width:100%" onclick="saveServices()">Salvar serviços</button><button class="btn btn2" style="width:100%;margin-top:8px" onclick="closeModal()">Fechar painel</button>`);
+}
+function toggleDay(d){let days=state.config.days;if(days.includes(d)){if(days.length===1)return toast('Deixe pelo menos um dia aberto');state.config.days=days.filter(x=>x!==d)}else state.config.days=[...days,d].sort();save();render();adminPanel()}
+function saveConfig(){state.config.name=$('cfgName').value.trim()||'Salão da Lelé';state.config.whatsapp=$('cfgWhats').value.trim();state.config.open=$('cfgOpen').value;state.config.close=$('cfgClose').value;state.config.coupon=$('cfgCoupon').value.trim();state.config.couponPct=Number($('cfgCouponPct').value||0);save();render();toast('Configurações salvas ✅');adminPanel()}
+function saveServices(){state.services.forEach((s,i)=>{s.name=$('svcName'+i).value;s.price=Number($('svcPrice'+i).value);s.dur=Number($('svcDur'+i).value);s.active=$('svcActive'+i).checked});save();render();toast('Serviços salvos ✅');adminPanel()}
+function cancelBooking(id){if(!window._cancelArm||window._cancelArm!==id){window._cancelArm=id;toast('Toque de novo para cancelar e liberar');return}let b=state.bookings.find(x=>x.id===id);if(b)b.status='cancelado';save();render();adminPanel()}
+$('professional').onchange=()=>{selTime='';render()};
+let deferred;addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e});
+$('installBtn').onclick=async()=>{if(deferred){deferred.prompt();await deferred.userChoice;deferred=null}else toast('Chrome ⋮ ou Compartilhar → Adicionar à tela inicial')};
+$('installX').onclick=()=>$('installBar').remove();if(matchMedia('(display-mode: standalone)').matches)$('installBar').remove();
+addEventListener('error',()=>{try{let k='leleReload';if(Date.now()-Number(sessionStorage.getItem(k)||0)>600000){sessionStorage.setItem(k,Date.now());location.reload()}}catch(e){}});
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+render();
+</script></body></html>
